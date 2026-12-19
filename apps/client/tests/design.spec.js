@@ -462,6 +462,30 @@ for (const [ identity, language ] of [ [ "sozvon", "ru" ], [ "govoice", "en" ] ]
 	});
 }
 
+test("the Duet birds sit above the letters on desktop and phone", async({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/");
+	const logo = page.locator(".duet-logo");
+	await expect(logo.locator(".songbird")).toHaveCount(2);
+	for (const viewport of [ { width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 } ]) {
+		await page.setViewportSize(viewport);
+		const { offset, clearance, overlap } = await logo.evaluate((el) => {
+			const word = el.querySelector(".brand-name svg").getBoundingClientRect();
+			const wave = el.querySelector(".duet-wave").getBoundingClientRect();
+			const birds = Array.from(el.querySelectorAll(".songbird"), (bird) => bird.getBoundingClientRect());
+			return {
+				offset: Math.abs(el.getBoundingClientRect().bottom - word.bottom),
+				clearance: word.top - wave.bottom,
+				// The feet meet the lowercase o below the capital S's top edge.
+				overlap: Math.max(...birds.map((bird) => (bird.bottom - word.top) / bird.height)),
+			};
+		});
+		expect(offset).toBeLessThan(1);
+		expect(clearance).toBeGreaterThan(0);
+		expect(overlap).toBeLessThan(0.2);
+	}
+});
+
 test("home buttons and labels share one center and size on desktop and phone", async({ page }) => {
 	await page.addInitScript(() => localStorage.setItem("lastRoom", JSON.stringify({ id: "/42c3c56c-54ba-4aee-af39-1263228a539b", ts: Date.now() })));
 	for (const language of [ "en", "ru" ]) {

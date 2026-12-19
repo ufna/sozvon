@@ -4,7 +4,7 @@
 .bird-beak { transform-origin: 190px 90px; }
 .bird-notes { transform-origin: 252px 62px; }
 .songbird[data-singing="true"] .bird-beak { transform: rotate(-17deg); }
-.duet-logo { width: min(365px, 82vw, 55dvh); position: relative; display: flex; align-items: flex-end; aspect-ratio: 1011.39 / 440; }
+.brand.duet-logo { width: min(365px, 82vw, 55dvh); position: relative; display: flex; align-items: flex-end; aspect-ratio: 1011.39 / 440; }
 .duet-logo .brand-name { height: auto; width: 100%; }
 .duet-logo .brand-name svg { width: 100%; height: auto; }
 .duet-logo .brand-symbol { display: none; }
