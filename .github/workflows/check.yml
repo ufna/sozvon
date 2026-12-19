@@ -111,9 +111,12 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: prod
+    permissions:
+      packages: read
     steps:
       - name: Deploy immutable images through restricted host entrypoints
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           BOT_SSH_KEY: ${{ secrets.BOT_SSH_KEY }}
@@ -140,7 +143,13 @@ jobs:
           bot() { ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keydir/bot_hosts" -i "$keydir/bot" "$BOT_SSH_USER@$BOT_SSH_HOST" "$@"; }
           voice "api $API_IMAGE"
           voice "client $CLIENT_IMAGE $GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          bot "bot $BOT_IMAGE"
+          # Only the short-lived pull grant for this image repository goes to the bot host.
+          printf 'user = "%s:%s"\n' "$GITHUB_ACTOR" "$GH_TOKEN" |
+            curl --config - --fail --silent --show-error --max-time 25 --get https://ghcr.io/token \
+              --data-urlencode service=ghcr.io \
+              --data-urlencode "scope=repository:$GITHUB_REPOSITORY_OWNER/sozvon-bot:pull" |
+            jq -er '.token | strings | select(length > 0)' |
+            bot "bot $BOT_IMAGE --pull-token-stdin"
           if [[ -n "$SFU_IMAGE" ]]; then voice "sfu $SFU_IMAGE"; fi
 
   selfhost:

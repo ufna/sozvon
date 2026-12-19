@@ -43,6 +43,13 @@ shell, forwarding or arbitrary script upload. Runtime credentials, hostnames,
 nginx, host helpers and authorized public keys are managed in private ops.
 Never place administrative SSH keys or runtime secrets in this repository.
 
+The deploy job exchanges its read-only GitHub token for a short-lived GHCR
+pull grant scoped to the bot image repository. The restricted bot command
+accepts the grant via standard input with `--pull-token-stdin`. Install the
+matching host helpers before enabling this command. The helper uses a
+temporary Docker configuration in memory for the pull and discards it before
+restarting the poller. The host's shared Docker login is left unchanged.
+
 Application build contexts and generic configuration are documented in
 [self-hosting](self-hosting.md). Hosted-instance access and rollback procedures
 belong in the private operations runbook.
