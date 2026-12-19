@@ -121,8 +121,8 @@ their configuration, updates and operating environment. Room links grant access
 to a call; there are no user accounts or host approval controls in the current API.
 
 Self-hosting does not imply end-to-end encryption: SFU mode routes media through
-your LiveKit server. The client also requests generated avatars from DiceBear and
-uses public STUN defaults unless configured otherwise.
+your LiveKit server. Each browser renders the bird avatars locally. P2P uses public
+STUN defaults unless configured otherwise.
 [Architecture and data flow](docs/architecture.md) · [Security](SECURITY.md).
 
 ## Documentation

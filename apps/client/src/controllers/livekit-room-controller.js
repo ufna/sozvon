@@ -368,7 +368,7 @@ export class LiveKitRoomController extends BaseRoomController {
 			console.error("setName failed", err);
 		});
 
-		const data = new TextEncoder().encode(JSON.stringify({ type: "name", name }));
+		const data = new TextEncoder().encode(JSON.stringify({ type: "name", name, color: root.settings.avatarColor }));
 		this.room.localParticipant.publishData(data, { reliable: true });
 	}
 
@@ -427,14 +427,7 @@ export class LiveKitRoomController extends BaseRoomController {
 						root.room.messagesTrigger += 1;
 					});
 				} else if (msg.type === "name") {
-					this.names.set(participant.identity, msg.name);
-					runInAction(() => {
-						const user = root.room?.users?.find((u) => u.identity === participant.identity);
-						if (user) {
-							user.name = msg.name;
-							root.room.usersTrigger += 1;
-						}
-					});
+					this.receiveProfile(participant.identity, msg.name, msg.color);
 				}
 			} catch {}
 		});

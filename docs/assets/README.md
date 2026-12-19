@@ -1,16 +1,15 @@
 # Brand and README images
 
-The project uses one name, **sozvon**, and the existing **Zov** mark.
+The project uses one name, **sozvon**, and the **Duet** bird mark.
 `sozvon.svg` is a copy of the client master at
 `apps/client/public/brand/v2/zov-mark.svg`. Keep the documentation mark in sync
 when changing that source; do not introduce a second repository identity.
 
 README images are WebP files in `readme/`, stored directly in Git. They show the
-running browser application's local `/design` route in the studio theme,
+running browser application's local `/design` route in the dark Duet theme,
 in English (`lang=en`), with synthetic participants and chat. Camera and media
 access are not used.
-Avatar images are locally generated SVG monograms supplied only by the capture
-script. All other external requests are blocked. No live calls are captured.
+The app renders its own SVG birds. The capture script blocks external requests. No live calls are captured.
 
 ## Recreate screenshots
 
@@ -42,5 +41,5 @@ code-native source and renderer are `social-preview.svg` and
 Settings → General → Social preview; it is separate from the application's
 1200×630 Open Graph images.
 
-Roboto Flex UI fonts and Noto-derived logo outlines retain their own font
+Roboto Flex UI fonts and Archivo logo outlines retain their own font
 licenses. See [third-party notices](../../THIRD-PARTY-NOTICES.md).

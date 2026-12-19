@@ -3,6 +3,7 @@ import { runInAction } from "mobx";
 import React, { useEffect, useRef, useState } from "react";
 
 import Select from "@/components/select.jsx";
+import { VolumeSlider } from "@/components/volume.jsx";
 import root from "@/data/root-data.js";
 import { useData } from "@/utils/data-hook.js";
 import { setLocale, t } from "@/utils/locale.js";
@@ -56,6 +57,7 @@ function QualitySwitcher({ value, onChange }) {
 
 export default function SettingsPopup({ controller, onClose }) {
 	const dialogRef = useRef(null);
+	const [ tab, setTab ] = useState("sound");
 	useEffect(() => {
 		const previous = document.activeElement;
 		const dialog = dialogRef.current;
@@ -226,7 +228,7 @@ export default function SettingsPopup({ controller, onClose }) {
 			el.removeEventListener("scroll", updateThumb);
 			observer.disconnect();
 		};
-	}, []);
+	}, [ tab ]);
 
 	function onThumbMouseDown(e) {
 		e.preventDefault();
@@ -269,122 +271,135 @@ export default function SettingsPopup({ controller, onClose }) {
 					<i className="fa-solid fa-xmark"></i>
 				</button>
 			</div>
+			<div className={styles.tabs}>
+				{[ "sound", "video", "screen" ].map((key) => <button key={key} aria-pressed={tab === key} onClick={() => {
+					scrollRef.current.scrollTop = 0;
+					setTab(key);
+				}}>{t("settings." + key)}</button>)}
+			</div>
 			<div className={styles.settings_scroll_wrapper}>
 				<div className={styles.settings_scroll} ref={scrollRef}>
-					<div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-globe"></i> {t("settings.language")}</div>
-						<div className={styles.row}>
-							<div className={styles.control}>
-								<Select label={t("settings.language")} value={language} onChange={setLocale}>
-									{LANGUAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-								</Select>
+					{tab === "sound" && <>
+						<div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-globe"></i> {t("settings.language")}</div>
+							<div className={styles.row}>
+								<div className={styles.control}>
+									<Select label={t("settings.language")} value={language} onChange={setLocale}>
+										{LANGUAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+									</Select>
+								</div>
 							</div>
 						</div>
-					</div>
-					<div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-microphone"></i> {t("settings.microphone")}</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.device")}</div>
-							<div className={styles.control}>
-								<Select label={t("settings.microphone")} value={microphoneDeviceId} onChange={onMicrophoneChange}>
-									<option value="">{t("settings.default")}</option>
-									{microphoneDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
-								</Select>
+						<div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-microphone"></i> {t("settings.microphone")}</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.device")}</div>
+								<div className={styles.control}>
+									<Select label={t("settings.microphone")} value={microphoneDeviceId} onChange={onMicrophoneChange}>
+										<option value="">{t("settings.default")}</option>
+										{microphoneDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
+									</Select>
+								</div>
+							</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.quality")}</div>
+								<div className={styles.control}>
+									<QualitySwitcher value={microphoneQuality} onChange={onMicrophonePresetChange} />
+								</div>
 							</div>
 						</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.quality")}</div>
-							<div className={styles.control}>
-								<QualitySwitcher value={microphoneQuality} onChange={onMicrophonePresetChange} />
-							</div>
-						</div>
-					</div>
-					{ speakerDevices.length > 0 ? <div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-headphones"></i> {t("settings.speaker")}</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.device")}</div>
-							<div className={styles.control}>
-								<Select label={t("settings.speaker")} value={speakerDeviceId} onChange={onSpeakerChange}>
-									<option value="">{t("settings.default")}</option>
-									{speakerDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
-								</Select>
-							</div>
-						</div>
-					</div> : null }
-					<div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-video"></i> {t("settings.camera")}</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.device")}</div>
-							<div className={styles.control}>
-								<Select label={t("settings.camera")} value={cameraDeviceId} onChange={onCameraChange}>
-									<option value="">{t("settings.default")}</option>
-									{cameraDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
-								</Select>
-							</div>
-						</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.quality")}</div>
-							<div className={styles.control}>
-								<QualitySwitcher value={cameraQuality} onChange={onCameraPresetChange} />
-							</div>
-						</div>
-						{ blurSupported ? <div className={styles.row}>
-							<div className={styles.label}>{t("settings.blur")}</div>
-							<div className={styles.control}>
-								<OptionsSwitcher options={blurOptions()} value={backgroundBlur} onChange={onBackgroundBlurChange} />
+						{ speakerDevices.length > 0 ? <div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-headphones"></i> {t("settings.speaker")}</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.device")}</div>
+								<div className={styles.control}>
+									<Select label={t("settings.speaker")} value={speakerDeviceId} onChange={onSpeakerChange}>
+										<option value="">{t("settings.default")}</option>
+										{speakerDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
+									</Select>
+								</div>
 							</div>
 						</div> : null }
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.mirror")}</div>
-							<div className={styles.control}>
-								<div className={styles.switcher}>
-									<button
-										aria-pressed={!mirrorCamera} className={`${styles.switcher_button} ${!mirrorCamera ? styles.switcher_button_active : ""}`}
-										onClick={() => {
-											if (mirrorCamera) onMirrorCameraChange();
-										}}
-									>{t("settings.off")}</button>
-									<button
-										aria-pressed={!!mirrorCamera} className={`${styles.switcher_button} ${mirrorCamera ? styles.switcher_button_active : ""}`}
-										onClick={() => {
-											if (!mirrorCamera) onMirrorCameraChange();
-										}}
-									>{t("settings.on")}</button>
+						<VolumeSlider />
+					</>}
+					{tab === "video" && <>
+						<div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-video"></i> {t("settings.camera")}</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.device")}</div>
+								<div className={styles.control}>
+									<Select label={t("settings.camera")} value={cameraDeviceId} onChange={onCameraChange}>
+										<option value="">{t("settings.default")}</option>
+										{cameraDevices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || d.deviceId}</option>)}
+									</Select>
+								</div>
+							</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.quality")}</div>
+								<div className={styles.control}>
+									<QualitySwitcher value={cameraQuality} onChange={onCameraPresetChange} />
+								</div>
+							</div>
+							{ blurSupported ? <div className={styles.row}>
+								<div className={styles.label}>{t("settings.blur")}</div>
+								<div className={styles.control}>
+									<OptionsSwitcher options={blurOptions()} value={backgroundBlur} onChange={onBackgroundBlurChange} />
+								</div>
+							</div> : null }
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.mirror")}</div>
+								<div className={styles.control}>
+									<div className={styles.switcher}>
+										<button
+											aria-pressed={!mirrorCamera} className={`${styles.switcher_button} ${!mirrorCamera ? styles.switcher_button_active : ""}`}
+											onClick={() => {
+												if (mirrorCamera) onMirrorCameraChange();
+											}}
+										>{t("settings.off")}</button>
+										<button
+											aria-pressed={!!mirrorCamera} className={`${styles.switcher_button} ${mirrorCamera ? styles.switcher_button_active : ""}`}
+											onClick={() => {
+												if (!mirrorCamera) onMirrorCameraChange();
+											}}
+										>{t("settings.on")}</button>
+									</div>
 								</div>
 							</div>
 						</div>
-					</div>
-					<div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-desktop"></i> {t("settings.screen_share")}</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.quality")}</div>
-							<div className={styles.control}>
-								<QualitySwitcher value={screencastQuality} onChange={onScreencastPresetChange} />
-							</div>
-						</div>
-					</div>
-					<div className={styles.group}>
-						<div className={styles.group_title}><i className="fa-solid fa-eye"></i> {t("settings.incoming_video")}</div>
-						<div className={styles.row}>
-							<div className={styles.label}>{t("settings.receive")}</div>
-							<div className={styles.control}>
-								<div className={styles.switcher}>
-									<button
-										aria-pressed={!disableIncomingVideo} className={`${styles.switcher_button} ${!disableIncomingVideo ? styles.switcher_button_active : ""}`}
-										onClick={() => {
-											if (disableIncomingVideo) onDisableIncomingVideoChange();
-										}}
-									>{t("settings.on")}</button>
-									<button
-										aria-pressed={!!disableIncomingVideo} className={`${styles.switcher_button} ${disableIncomingVideo ? styles.switcher_button_active : ""}`}
-										onClick={() => {
-											if (!disableIncomingVideo) onDisableIncomingVideoChange();
-										}}
-									>{t("settings.off")}</button>
+					</>}
+					{tab === "screen" && <>
+						<div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-desktop"></i> {t("settings.screen_share")}</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.quality")}</div>
+								<div className={styles.control}>
+									<QualitySwitcher value={screencastQuality} onChange={onScreencastPresetChange} />
 								</div>
 							</div>
 						</div>
-					</div>
+						<div className={styles.group}>
+							<div className={styles.group_title}><i className="fa-solid fa-eye"></i> {t("settings.incoming_video")}</div>
+							<div className={styles.row}>
+								<div className={styles.label}>{t("settings.receive")}</div>
+								<div className={styles.control}>
+									<div className={styles.switcher}>
+										<button
+											aria-pressed={!disableIncomingVideo} className={`${styles.switcher_button} ${!disableIncomingVideo ? styles.switcher_button_active : ""}`}
+											onClick={() => {
+												if (disableIncomingVideo) onDisableIncomingVideoChange();
+											}}
+										>{t("settings.on")}</button>
+										<button
+											aria-pressed={!!disableIncomingVideo} className={`${styles.switcher_button} ${disableIncomingVideo ? styles.switcher_button_active : ""}`}
+											onClick={() => {
+												if (!disableIncomingVideo) onDisableIncomingVideoChange();
+											}}
+										>{t("settings.off")}</button>
+									</div>
+								</div>
+							</div>
+						</div>
+					</>}
 				</div>
 				{ thumbState.visible ? <div className={styles.settings_scrollbar} ref={trackRef} onClick={onTrackClick}>
 					<div
@@ -395,6 +410,7 @@ export default function SettingsPopup({ controller, onClose }) {
 					/>
 				</div> : null }
 			</div>
+			<button className={styles.done} onClick={onClose}>{t("common.done")}</button>
 		</div>
 	</div>;
 }

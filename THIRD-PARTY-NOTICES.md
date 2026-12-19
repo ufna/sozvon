@@ -27,16 +27,17 @@ binary distribution. The SFU Go module manifests identify the dependency inputs.
 
 Roboto Flex files in `apps/client/public/static/fonts/` are used by the UI.
 The upstream [SIL OFL text](docs/licenses/roboto-flex-OFL.txt) is preserved here.
-The logo's existing Noto-derived lettering has a
-[source notice](apps/client/public/brand/v2/source/font-license.txt) and the
-[upstream Noto OFL text](docs/licenses/noto-OFL.txt).
+The Duet wordmark uses outlined Archivo lettering (weight 900, width 114).
+The [Archivo OFL](docs/licenses/archivo-OFL.txt) is also distributed with the
+[brand assets](apps/client/public/brand/v2/source/font-license.txt).
+The older Noto lettering is covered by the [Noto OFL](docs/licenses/noto-OFL.txt).
 The mark and outlined lockups are kept in the client brand directory.
 
 ## Documentation images
 
 README screenshots are captures of the running local UI with synthetic
-participants and messages. The capture script supplies its own SVG monogram
-avatars and blocks external requests. No external avatar artwork, participant
+participants and messages. The app renders its own bird avatars.
+The capture script blocks external requests. No external avatar artwork, participant
 photos or live call recordings are used in these documentation captures.
 The social image is rendered from the checked-in SVG source.
 [Provenance and reproduction](docs/assets/README.md).

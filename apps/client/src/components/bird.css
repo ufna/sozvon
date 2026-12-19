@@ -1,0 +1,54 @@
+.songbird { display: block; overflow: visible; width: 100%; aspect-ratio: 1; flex: none; }
+.songbird[data-flip="true"] { transform: scaleX(-1); }
+.bird-body { transform-origin: 124px 227px; }
+.bird-beak { transform-origin: 190px 90px; }
+.bird-notes { transform-origin: 252px 62px; }
+.songbird[data-singing="true"] .bird-beak { transform: rotate(-17deg); }
+.duet-logo { width: min(365px, 82vw, 55dvh); position: relative; display: flex; align-items: flex-end; aspect-ratio: 1011.39 / 440; }
+.duet-logo .brand-name { height: auto; width: 100%; }
+.duet-logo .brand-name svg { width: 100%; height: auto; }
+.duet-logo .brand-symbol { display: none; }
+.duet-perch { position: absolute; width: 25%; inset: auto auto 31% 14.6%; color: #ffda56; }
+.duet-perch.reply { left: 64.4%; width: 23.3%; color: #63e2d3; }
+.duet-wave { position: absolute; display: flex; justify-content: space-between; align-items: center; width: 17%; height: 24%; top: 16%; left: 42%; color: #ffda56; }
+.duet-wave i { display: block; border-radius: 20px; width: 6%; background: currentColor; height: var(--height); }
+@media (prefers-reduced-motion: no-preference) {
+	.songbird[data-singing="true"] .bird-body { animation: chirp .53s ease-in-out infinite alternate; }
+	.songbird[data-singing="true"] .bird-beak { animation: beak .2s ease-in-out infinite alternate; }
+	.songbird[data-singing="true"] .bird-notes { animation: notes .35s ease-in-out infinite alternate; }
+	.duet-perch { animation: hop 6.4s infinite; }
+	.duet-perch .bird-body { animation: greet 3.2s ease-in-out infinite; }
+	.duet-perch .bird-beak { animation: sing 3.2s ease-in-out infinite; }
+	.duet-perch.reply, .duet-perch.reply .bird-body, .duet-perch.reply .bird-beak { animation-delay: -1.6s; }
+	.duet-wave { animation: reply 3.2s linear infinite; }
+	.duet-wave i { animation: sound-wave .64s ease-in-out infinite alternate; animation-delay: var(--lag); }
+}
+@keyframes chirp { from { transform: rotate(-1deg); } to { transform: rotate(-6deg) scaleY(1.05); } }
+@keyframes beak { from { transform: rotate(-4deg); } to { transform: rotate(-20deg); } }
+@keyframes notes { from { opacity: .48; transform: scale(.63); } to { transform: scale(.98); } }
+@keyframes hop { 0%, 74%, 82%, 100% { transform: translateY(0); } 78% { transform: translateY(-14%); } }
+@keyframes greet { 0%, 40%, 100% { transform: none; } 12%, 32% { transform: rotate(-5deg) scaleY(1.05); } 22%, 62% { transform: rotate(4deg) scaleY(.97); } }
+@keyframes sing { 0%, 15%, 28%, 42%, 100% { transform: none; } 9%, 21%, 35% { transform: rotate(-20deg); } }
+@keyframes sound-wave { 0%, 60% { transform: scaleY(.18); opacity: .38; } 34%, 100% { transform: scaleY(1); } }
+@keyframes reply { 0%, 39%, 100% { color: #ffda56; } 50%, 90% { color: #63e2d3; } }
+.songbird { color: var(--bird, currentColor); filter: var(--outline, none); }
+.feathers { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: flex; padding: 5px 8px; background: #10161dbd; border-radius: 40px; }
+.feathers button { display: grid; place-items: center; position: relative; border-radius: 50%; width: 34px; height: 34px; background: none; }
+.feathers button::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--sample); }
+.feathers .custom-feather::before { width: 22px; height: 22px; background: conic-gradient(#ff8787,#ffd666,#89e488,#63e2d3,#86abff,#d3a1ff,#ff8787); }
+.feathers .custom-feather i { position: absolute; background: #181d21; color: white; font-size: 10px; border-radius: 50%; padding: 3px; }
+.feathers button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #151920, 0 0 0 3.5px var(--sample, white); }
+.bird-picker { margin: auto; width: min(380px, 94vw); border-radius: 22px; border: 1px solid #ffffff15; color: var(--text); background: var(--surface); }
+.bird-picker::backdrop { background: #060809b5; backdrop-filter: blur(7px); }
+.bird-picker form { padding: 20px; display: grid; gap: 18px; }
+.bird-picker header, .bird-picker label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bird-picker header button { width: 34px; height: 34px; color: var(--text-muted); }
+.bird-picker label { background: var(--surface-raised); padding: 6px 12px; border-radius: 14px; color: var(--text-secondary); font-size: 12px; }
+.bird-picker label svg { width: 44px; }
+.bird-picker label input { min-width: 0; width: 100%; text-align: end; color: var(--text); font: 16px monospace; }
+.bird-picker input[aria-invalid=true] { color: var(--danger); }
+.bird-picker button[type=submit] { background: var(--accent); color: var(--on-accent); font-weight: 650; height: 46px; border-radius: 30px; }
+.ink-plane { height: clamp(110px, 28dvh, 185px); cursor: crosshair; position: relative; touch-action: none; border-radius: 14px; background: linear-gradient(transparent, black), linear-gradient(to right, white, var(--hue)); }
+.ink-plane span { width: 18px; height: 18px; border: 3px solid white; box-shadow: 0 1px 5px #0007; background: var(--bird); position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+.bird-picker .hue { width: 100%; appearance: none; height: 24px; direction: ltr; background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red) center / 100% 12px no-repeat; cursor: ew-resize; }
+.bird-picker .hue::-webkit-slider-thumb { appearance: none; width: 19px; height: 19px; background: var(--hue); border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 6px #0006; }

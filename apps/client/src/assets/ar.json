@@ -47,5 +47,15 @@
 	"tooltip.invite": "دعوة",
 	"tooltip.swap_camera": "تبديل الكاميرا",
 	"tooltip.volume": "مستوى الصوت",
-	"tooltip.leave": "مغادرة"
+	"tooltip.leave": "مغادرة",
+	"conference.color": "لون الطائر",
+	"conference.custom_color": "لون مخصص",
+	"conference.hue": "درجة اللون",
+	"common.done": "تم",
+	"settings.sound": "الصوت",
+	"settings.video": "الفيديو",
+	"settings.screen": "الشاشة",
+	"conference.mute": "كتم الصوت",
+	"conference.unmute": "تشغيل الصوت",
+	"conference.speaking": "يتحدث"
 }

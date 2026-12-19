@@ -47,5 +47,15 @@
 	"tooltip.invite": "邀请",
 	"tooltip.swap_camera": "切换摄像头",
 	"tooltip.volume": "音量",
-	"tooltip.leave": "离开"
+	"tooltip.leave": "离开",
+	"conference.color": "小鸟颜色",
+	"conference.custom_color": "自定义颜色",
+	"conference.hue": "色相",
+	"common.done": "完成",
+	"settings.sound": "音频",
+	"settings.video": "视频",
+	"settings.screen": "屏幕",
+	"conference.mute": "静音",
+	"conference.unmute": "取消静音",
+	"conference.speaking": "正在说话"
 }

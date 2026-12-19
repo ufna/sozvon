@@ -59,5 +59,15 @@
 	"conference.devices": "Микрофон и камера",
 	"conference.preview": "Превью",
 	"conference.controls": "Управление встречей",
-	"conference.participants": "Участники"
+	"conference.participants": "Участники",
+	"conference.color": "Цвет птицы",
+	"conference.custom_color": "Свой цвет",
+	"conference.hue": "Оттенок",
+	"common.done": "Готово",
+	"settings.sound": "Звук",
+	"settings.video": "Видео",
+	"settings.screen": "Экран",
+	"conference.mute": "Выключить звук",
+	"conference.unmute": "Включить звук",
+	"conference.speaking": "Говорит"
 }

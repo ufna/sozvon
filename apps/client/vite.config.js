@@ -30,7 +30,7 @@ export default defineConfig({
 					.replaceAll("og-Go Voice", "og-govoice")
 					.replaceAll("Видеозвонки без регистрации.", "Video calls. No sign-up.")
 					.replace("lang=\"ru\"", "lang=\"en\"").replace("ru_RU", "en_US")
-					.replaceAll("og-govoice.png?v=graphite-4", "og-govoice.png?v=govoice-1");
+					.replaceAll("og-govoice.png?v=duet-1", "og-govoice.png?v=govoice-1");
 				await writeFile(path.join(dir, "index-govoice.html"), preview);
 			},
 		},

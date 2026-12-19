@@ -1,5 +1,5 @@
 export const PALETTES = [
-	{ id: "studio", name: "Объёмный графит", color: "#ff9a00" },
+	{ id: "studio", name: "Дуэт", color: "#ffda56" },
 	{ id: "graphite", name: "Графит / оранжевый", color: "#ff9a00" },
 	{ id: "mono", name: "Монохром", color: "#f5f7fa" },
 	{ id: "blue", name: "Графит / синий", color: "#4d98ff" },

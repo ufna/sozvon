@@ -59,5 +59,15 @@
 	"conference.devices": "Microphone and camera",
 	"conference.preview": "Preview",
 	"conference.controls": "Meeting controls",
-	"conference.participants": "Participants"
+	"conference.participants": "Participants",
+	"conference.color": "Bird color",
+	"conference.custom_color": "Custom color",
+	"conference.hue": "Hue",
+	"common.done": "Done",
+	"settings.sound": "Audio",
+	"settings.video": "Video",
+	"settings.screen": "Screen",
+	"conference.mute": "Mute",
+	"conference.unmute": "Unmute",
+	"conference.speaking": "Speaking"
 }

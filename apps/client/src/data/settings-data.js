@@ -15,6 +15,7 @@ export default class SettingsData extends BaseData {
 			masterVolume: { type: Number, default: 1 },
 			usersVolumes: { type: { Number }, default: {} },
 			language: { type: String, default: "" },
+			avatarColor: { type: String, default: "" },
 			displayName: { type: String, default: "" },
 			chatWidth: { type: Number, default: 320 },
 			participantsPanelHeight: { type: Number, default: 128 },

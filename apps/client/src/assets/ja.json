@@ -47,5 +47,15 @@
 	"tooltip.invite": "招待",
 	"tooltip.swap_camera": "カメラ切替",
 	"tooltip.volume": "音量",
-	"tooltip.leave": "退出"
+	"tooltip.leave": "退出",
+	"conference.color": "鳥の色",
+	"conference.custom_color": "カスタムカラー",
+	"conference.hue": "色相",
+	"common.done": "完了",
+	"settings.sound": "音声",
+	"settings.video": "映像",
+	"settings.screen": "画面",
+	"conference.mute": "ミュート",
+	"conference.unmute": "ミュート解除",
+	"conference.speaking": "発言中"
 }

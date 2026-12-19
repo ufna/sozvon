@@ -25,9 +25,9 @@ function prepareRoom(entered) {
 		microphone: entered, camera: false,
 		users: [
 			{ identity: "preview-anna", name: root.settings.displayName || (english ? "Anna Morozova" : "Анна Морозова"), main: true, connected: true, microphone: entered },
-			{ identity: "preview-misha", name: (english ? "Misha Volkov" : "Миша Волков"), connected: true, microphone: true, speaking: true },
-			{ identity: "preview-katya", name: (english ? "Katya Belova" : "Катя Белова"), connected: true, microphone: false },
-			{ identity: "preview-dan", name: (english ? "Dan Lebedev" : "Даня Лебедев"), connected: true, microphone: true },
+			{ identity: "preview-misha", color: "#ffda56", name: (english ? "Misha Volkov" : "Миша Волков"), connected: true, microphone: true, speaking: true },
+			{ identity: "preview-katya", color: "#cc9eff", name: (english ? "Katya Belova" : "Катя Белова"), connected: true, microphone: false },
+			{ identity: "preview-dan", color: "#fa967b", name: (english ? "Dan Lebedev" : "Даня Лебедев"), connected: true, microphone: true },
 		].slice(0, people),
 		messages: [
 			{ identity: "preview-misha", text: (english ? "Hi everyone! Great to see you 👋" : "Всем привет! Рад вас видеть 👋"), timestamp: new Date(2026, 9, 26, 14, 30).getTime() },
@@ -71,7 +71,7 @@ function LogoGallery() {
 	return <div className={styles.gallery}>
 		<div className={styles.gallery_header}><Brand /></div>
 		<div className={styles.logo_canvas}><img src="/brand/v2/zov-mark.svg" width="128" height="128" alt="sozvon" /></div>
-		<p>sozvon · Zov</p>
+		<p>sozvon · Дуэт</p>
 		<div className={styles.downloads}><a href="/brand/v2/zov-mark.svg" download>SVG ↓</a><a href="/brand/v2/zov-mark.png" download>PNG ↓</a></div>
 	</div>;
 }

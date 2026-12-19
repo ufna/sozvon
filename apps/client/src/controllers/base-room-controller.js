@@ -4,6 +4,7 @@ import { runInAction } from "mobx";
 import { RoomData } from "@/data/room-data.js";
 import root from "@/data/root-data.js";
 import { UserData } from "@/data/user-data.js";
+import { validColor } from "@/utils/bird-color.js";
 import { playJoinSound, playLeaveSound } from "@/utils/sounds.js";
 import { generateRoboName } from "@/utils/user-generator.js";
 import { isEmpty, isValid } from "@/utils/utils.js";
@@ -21,6 +22,20 @@ export class BaseRoomController {
 
 	hints = new Map();
 	names = new Map();
+	colors = new Map();
+
+	receiveProfile(identity, name, color) {
+		if (typeof name !== "string" || !identity) return;
+		this.names.set(identity, name);
+		if (validColor(color)) this.colors.set(identity, color);
+		runInAction(() => {
+			const user = root.room?.users?.find((u) => u.identity === identity);
+			if (!user) return;
+			user.name = name;
+			user.color = this.colors.get(identity) || "";
+			root.room.usersTrigger++;
+		});
+	}
 
 	// --- Toggles ---
 
@@ -239,6 +254,7 @@ export class BaseRoomController {
 					if (index === -1) {
 						const user = new UserData();
 						user.identity = identity;
+						user.color = this.colors.get(identity) || "";
 						user.name = obj.name || this.names.get(identity) || generateRoboName(identity);
 						root.room.users.push(user);
 						triggerUsers = true;

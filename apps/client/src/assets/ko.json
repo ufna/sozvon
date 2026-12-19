@@ -47,5 +47,15 @@
 	"tooltip.invite": "초대",
 	"tooltip.swap_camera": "카메라 전환",
 	"tooltip.volume": "음량",
-	"tooltip.leave": "나가기"
+	"tooltip.leave": "나가기",
+	"conference.color": "새 색상",
+	"conference.custom_color": "사용자 지정 색상",
+	"conference.hue": "색조",
+	"common.done": "완료",
+	"settings.sound": "소리",
+	"settings.video": "영상",
+	"settings.screen": "화면",
+	"conference.mute": "음소거",
+	"conference.unmute": "음소거 해제",
+	"conference.speaking": "말하는 중"
 }

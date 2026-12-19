@@ -47,5 +47,15 @@
 	"tooltip.invite": "Convidar",
 	"tooltip.swap_camera": "Trocar câmera",
 	"tooltip.volume": "Volume",
-	"tooltip.leave": "Sair"
+	"tooltip.leave": "Sair",
+	"conference.color": "Cor do pássaro",
+	"conference.custom_color": "Cor personalizada",
+	"conference.hue": "Matiz",
+	"common.done": "Concluído",
+	"settings.sound": "Áudio",
+	"settings.video": "Vídeo",
+	"settings.screen": "Tela",
+	"conference.mute": "Silenciar",
+	"conference.unmute": "Ativar som",
+	"conference.speaking": "Falando"
 }

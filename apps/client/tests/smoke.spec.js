@@ -5,7 +5,7 @@ test("home renders and toggles P2P with keyboard and pointer", async({ page }, t
 	await page.goto("/");
 	await expect(page).toHaveTitle(`sozvon ${process.env.VERSION || "local"}`);
 	await expect(page.getByRole("button", { name: /Create meeting|Создать/ })).toBeVisible();
-	await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 16, 16)");
+	await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 17, 20)");
 	const toggle = page.getByRole("switch", { name: "P2P" });
 	await expect(toggle).toHaveAttribute("aria-checked", "false");
 	await toggle.click(); await expect(toggle).toHaveAttribute("aria-checked", "true");

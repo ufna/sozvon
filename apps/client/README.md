@@ -2,8 +2,13 @@
 
 Run development and checks from the root as described in [README](../../README.md).
 This package uses React, MobX, LiveKit and Vite. The fixed identity is `sozvon`
-with the Zov vector mark; browser preferences and deployment hostnames do not
-change it. `/design` previews home, lobby, call and mobile views locally.
+with the Duet bird mark across all hostnames and browser preferences.
+
+In a focused call, drag the bottom edge of the participant strip or the inner
+edge of the chat to resize them. The browser remembers both sizes. Arrow keys,
+Home and End adjust the focused divider. Double-click to restore its default.
+
+`/design` previews home, lobby, call and mobile views locally.
 
 Build from this directory with `npm run build`. Build-time variables:
 `SERVER_URL`, `SERVER_WS_URL`, `DEV_MODE`, `ICE_SERVERS`, `VERSION`.

@@ -16,15 +16,6 @@ try {
  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "en-US" });
  await context.route("**/*", (route) => {
   const url = new URL(route.request().url());
-  if (url.hostname === "api.dicebear.com") {
-   const seed = url.searchParams.get("seed") || "preview-anna";
-   const variants = {
-    "preview-anna": ["#ff9a00", "AM"], "preview-misha": ["#77b9a2", "MV"],
-    "preview-katya": ["#b29cdb", "KB"], "preview-dan": ["#6ca6cf", "DL"],
-   };
-   const [color, initials] = variants[seed] || variants["preview-anna"];
-   return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><circle cx="80" cy="80" r="78" fill="${color}" fill-opacity=".12"/><circle cx="80" cy="80" r="62" fill="${color}" fill-opacity=".08"/><text x="80" y="96" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="44" fill="${color}">${initials}</text></svg>` });
-  }
   if (url.origin === new URL(origin).origin || ["data:", "blob:"].includes(url.protocol)) return route.continue();
   return route.abort();
  });

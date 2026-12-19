@@ -254,3 +254,21 @@
  .row { gap: 8px; }
  .switcher_button { font-size: 12px; }
 }
+
+.settings {
+	height: min(592px, calc(100dvh - 28px)); max-height: calc(100dvh - 28px);
+	background: #1a1e22; padding: 16px 22px 22px; border-radius: 24px; gap: 14px;
+}
+.settings_scroll { height: 100%; gap: 14px; }
+.settings_scroll > * { flex: none; }
+.settings .group { background: transparent; padding: 0; border: 0; gap: 8px; }
+.settings .group_title { color: var(--text); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.settings .group_title i, .settings .title i { display: none; }
+.tabs { display: flex; gap: 4px; background: #101317; border-radius: 24px; padding: 4px; }
+.tabs button { flex: 1; min-height: 37px; border-radius: 20px; font-size: 14px; }
+.tabs button[aria-pressed=true] { background: #30353a; }
+.tabs button:hover { background: #ffffff19; }
+.done { flex: none; background: var(--accent); color: var(--on-accent); font-weight: 620; border-radius: 28px; height: 46px; }
+@media (max-width: 640px), (max-height: 600px) {
+	.settings { padding: 12px 14px; gap: 10px; }
+}

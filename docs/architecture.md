@@ -41,10 +41,13 @@ configured STUN/TURN infrastructure and participant networks.
 
 ## External requests and operation
 
-The client currently loads generated avatars from the DiceBear API using a
-participant identifier as the seed. P2P defaults include public STUN services;
-review and replace those providers for your operating environment. Hosting the
-API and SFU yourself does not automatically remove these external requests.
+The client renders bird avatars locally. The selected color is saved in browser
+settings and shared as an optional six-digit hex color in the existing display
+name messages over LiveKit and P2P. If the color is missing or invalid, the
+client chooses a color from the participant identifier.
+
+P2P defaults include public STUN services. Review and replace those providers
+for your operating environment.
 
 The optional Telegram bot generates UUID room links; it does not join calls or
 forward media. Telegram receives bot interactions. Running the bot also updates

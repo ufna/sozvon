@@ -97,7 +97,7 @@ address and local-only bind addresses must be replaced for remote participants.
 Use explicit CORS origins and matching API/SFU credentials. Review the client's
 Open Graph metadata and link-preview origin in `index.html` and the asset
 generator before deploying under another domain. The application name and mark
-remain sozvon / Zov on every hostname.
+remain sozvon and the Duet bird on every hostname.
 
 Use `/readyz` to check the API-to-SFU connection before routing traffic. Deploy
 API and SFU updates independently: replacing an SFU can interrupt ongoing calls.

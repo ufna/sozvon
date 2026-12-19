@@ -150,6 +150,24 @@ test("phone preview provides nickname editing and the driving mode", async({ pag
 	await expect(lobby.getByRole("button", { name: /изменить имя/ })).toContainText("Мобильный участник");
 });
 
+test("a two-person audio call shares a perch and keeps both names inside the room", async({ page }) => {
+	await page.goto("/design?embed=1&view=call&people=2&chat=0");
+	const stage = page.getByRole("group", { name: "Участники", exact: true });
+	await expect(stage.locator(".duet-wave")).toBeVisible();
+	for (const viewport of [ { width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 } ]) {
+		await page.setViewportSize(viewport);
+		await expect.poll(() => stage.evaluate((group) => {
+			const room = group.getBoundingClientRect();
+			const [ a, b ] = Array.from(group.querySelectorAll("svg.songbird"), (bird) => bird.getBoundingClientRect());
+			return a.width > 0 && a.right < b.left && Math.abs(a.bottom - b.bottom) < 1 &&
+				Array.from(group.querySelectorAll(":scope > div")).every((tile) => {
+					const label = tile.querySelector("i.fa-microphone").parentElement.getBoundingClientRect();
+					return label.top > a.bottom && label.bottom <= room.bottom && label.left >= room.left && label.right <= room.right;
+				});
+		})).toBe(true);
+	}
+});
+
 test("four participants keep an even grid on desktop and phone", async({ page }) => {
 	await page.goto("/design?embed=1&view=call");
 	const chat = page.getByRole("button", { name: "Чат", exact: true });
@@ -167,7 +185,7 @@ test("four participants keep an even grid on desktop and phone", async({ page })
 			};
 		})).toEqual({ columns: 2, rows: 2, widths: 1, heights: 1 });
 	}
-	await expect(participants.locator("img[src*=\"dicebear.com/7.x/bottts\"]")).toHaveCount(4);
+	await expect(participants.locator("svg.songbird")).toHaveCount(4);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.getByRole("button", { name: "Увеличить участника", exact: true }).first().click();
 	const names = page.getByRole("group", { name: "Участники", exact: true });
@@ -179,7 +197,7 @@ test("four participants keep an even grid on desktop and phone", async({ page })
 });
 
 test("camera-off cards grow to fill the room while keeping their proportions", async({ page }) => {
-	for (const people of [ 1, 2, 3 ]) {
+	for (const people of [ 1, 3 ]) {
 		await page.goto(`/design?embed=1&view=call&people=${people}`);
 		const chat = page.getByRole("button", { name: "Чат", exact: true });
 		if (await chat.getAttribute("aria-pressed") === "true") await chat.click();
@@ -196,12 +214,12 @@ test("camera-off cards grow to fill the room while keeping their proportions", a
 					Math.min(Math.abs(grid.width - available.width), Math.abs(grid.height - available.height)) < 1 &&
 					Array.from(group.children).every((tile) => {
 						const card = tile.firstElementChild.getBoundingClientRect();
-						const robot = tile.querySelector("img").getBoundingClientRect();
+						const bird = tile.querySelector("svg.songbird").getBoundingClientRect();
 						return Math.abs(card.width / card.height - ratio) < 0.01 &&
 							card.left >= available.left && card.right <= available.right + 1 &&
 							card.top >= available.top && card.bottom <= available.bottom + 1 &&
-							Math.abs(robot.x + robot.width / 2 - card.x - card.width / 2) < 1 &&
-							Math.abs(robot.y + robot.height / 2 - card.y - card.height / 2) < 1;
+							Math.abs(bird.x + bird.width / 2 - card.x - card.width / 2) < 1 &&
+							Math.abs(bird.y + bird.height / 2 - card.y - card.height / 2) < 1;
 					});
 			})).toBe(true);
 			expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
@@ -291,6 +309,34 @@ test("chat width can be dragged, adjusted with keys and restored after reload", 
 	await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
 });
 
+test("camera and screen share keep both pane sizes when switching views", async({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto("/design?embed=1&view=call");
+	const chat = page.getByRole("separator", { name: "Ширина чата" });
+	const strip = page.getByRole("separator", { name: "Размер панели участников" });
+	const people = page.getByRole("group", { name: "Участники", exact: true });
+	const theater = page.getByRole("button", { name: "Режим просмотра", exact: true });
+	const grid = page.getByRole("button", { name: "Вернуться к сетке", exact: true });
+	await chat.press("ArrowLeft");
+	for (const shortcut of [ "S", "V" ]) {
+		const toggle = page.locator(`button[data-shortcut=${shortcut}]`);
+		await toggle.click();
+		await people.getByRole("button", { name: "Увеличить участника" }).first().click();
+		if (shortcut === "S") await strip.press("ArrowDown");
+		await expect(people).toHaveCSS("height", "144px");
+		await expect(chat.locator("..")).toHaveCSS("width", "344px");
+		expect((await people.boundingBox()).y).toBeLessThan((await grid.boundingBox()).y);
+		await theater.click();
+		await expect(strip).toBeHidden();
+		await theater.click();
+		await expect(people).toHaveCSS("height", "144px");
+		await grid.click();
+		await expect(strip).toBeHidden();
+		await expect(chat.locator("..")).toHaveCSS("width", "344px");
+		await toggle.click();
+	}
+});
+
 test("participant strip stays compact and its size can be changed and saved", async({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	await page.goto("/design?embed=1&view=call&layout=expanded");
@@ -299,7 +345,7 @@ test("participant strip stays compact and its size can be changed and saved", as
 	const participants = page.getByRole("group", { name: "Участники", exact: true });
 	const tile = await participants.locator(":scope > div").first().boundingBox();
 	expect(tile.width).toBeLessThan(240);
-	expect(await participants.locator("img").first().evaluate((img) => {
+	expect(await participants.locator("svg.songbird").first().evaluate((img) => {
 		const image = img.getBoundingClientRect(), card = img.parentElement.parentElement.getBoundingClientRect();
 		return Math.abs(image.x + image.width / 2 - card.x - card.width / 2) < 1 && Math.abs(image.y + image.height / 2 - card.y - card.height / 2) < 1;
 	})).toBe(true);
@@ -325,6 +371,13 @@ for (const width of [ 1440, 320 ]) {
 		await page.goto("/design?embed=1&view=lobby");
 		await page.getByRole("region", { name: "Перед входом" }).getByRole("button", { name: "Настройки", exact: true }).click();
 		const dialog = page.getByRole("dialog");
+		const box = dialog.locator(":scope > div").first();
+		const size = () => box.evaluate((node) => [ node.offsetWidth, node.offsetHeight ]);
+		const original = await size();
+		for (const name of [ "Видео", "Экран", "Звук" ]) {
+			await dialog.getByRole("button", { name, exact: true }).click();
+			expect(await size()).toEqual(original);
+		}
 		const language = dialog.getByRole("combobox", { name: "Язык", exact: true });
 		await language.click();
 		const list = dialog.getByRole("listbox");

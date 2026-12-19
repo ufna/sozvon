@@ -9,6 +9,7 @@ export class UserData extends BaseData {
 			main: { type: Boolean, default: false },
 			identity: { type: String, default: null },
 			connected: { type: Boolean, default: false },
+			color: { type: String, default: "" },
 			name: { type: String, default: null },
 
 			speaking: { type: Boolean, default: false },

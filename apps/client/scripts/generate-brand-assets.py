@@ -1,4 +1,4 @@
-"""Render the existing Zov vector identity. Requires rsvg-convert and Pillow."""
+"""Render the Duet vector identity. Requires rsvg-convert and Pillow."""
 from io import BytesIO
 from pathlib import Path
 import json
@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
-VERSION = "graphite-3"
+VERSION = "duet-1"
 SVG = "http://www.w3.org/2000/svg"
 mark = ET.parse(PUBLIC / "brand/v2/zov-mark.svg").getroot()
 shape = "".join(ET.tostring(node, encoding="unicode") for node in mark if node.tag != f"{{{SVG}}}title")
@@ -20,7 +20,7 @@ def icon(maskable=False):
     offset = (512 - size) / 2
     radius = 0 if maskable else 112
     return f'''<svg xmlns="{SVG}" viewBox="0 0 512 512" width="512" height="512">
-<defs><linearGradient id="face" x2="0" y2="1"><stop stop-color="#303030"/><stop offset="1" stop-color="#171717"/></linearGradient></defs>
+<defs><linearGradient id="face" x2="0" y2="1"><stop stop-color="#191d21"/><stop offset="1" stop-color="#0e1114"/></linearGradient></defs>
 <rect width="512" height="512" rx="{radius}" fill="url(#face)"/>
 <g transform="translate({offset} {offset}) scale({size / 64})">{shape}</g>
 </svg>\n'''
@@ -51,8 +51,8 @@ for key, name, domain, description, language in [
     art = "".join(ET.tostring(node, encoding="unicode") for node in lockup if node.tag != f"{{{SVG}}}title")
     social = f'''<svg xmlns="{SVG}" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="{name}">
 <title>{name}</title>
-<rect width="1200" height="630" fill="#101010"/>
-<g transform="translate({(1200 - width * 3) / 2:.2f} 204) scale(3)">{art}</g>
+<rect width="1200" height="630" fill="#0e1114"/>
+<g transform="translate({(1200 - width * 3) / 2:.2f} 218) scale(3)">{art}</g>
 <text x="600" y="438" text-anchor="middle" font-family="sans-serif" font-size="26" fill="#909090">{domain}</text>
 </svg>\n'''
     (PUBLIC / f"og-{key}.svg").write_text(social)
@@ -60,7 +60,7 @@ for key, name, domain, description, language in [
     manifest = {
         "id": "/", "name": name, "short_name": name, "description": description,
         "lang": language, "start_url": "/", "scope": "/", "display": "standalone",
-        "background_color": "#101010", "theme_color": "#101010",
+        "background_color": "#0e1114", "theme_color": "#0e1114",
         "icons": [{"src": f"/{prefix}{size}.png?v={VERSION}", "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
                   for prefix, purpose in [("icon-", "any"), ("icon-maskable-", "maskable")] for size in [192, 512]],
     }

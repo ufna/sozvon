@@ -972,7 +972,7 @@ class RoomShim {
 				if (msg.type === "chat") {
 					this._emit("dataReceived", msg, identity);
 				} else if (msg.type === "name") {
-					this._emit("nameReceived", msg.name, identity);
+					this._emit("nameReceived", msg.name, identity, msg.color);
 				} else if (msg.type === "video-hint") {
 					this._onRemoteVideoHint(identity, msg.source, msg.width, msg.height);
 				}
@@ -1391,7 +1391,7 @@ export class P2PRoomController extends BaseRoomController {
 	sendName(name) {
 		if (!isValid(this.room)) return;
 		this._currentName = name;
-		const payload = JSON.stringify({ type: "name", name });
+		const payload = JSON.stringify({ type: "name", name, color: root.settings.avatarColor });
 		this.room.sendData(payload);
 	}
 
@@ -1455,20 +1455,13 @@ export class P2PRoomController extends BaseRoomController {
 			});
 		});
 
-		room.on("nameReceived", (name, senderIdentity) => {
-			this.names.set(senderIdentity, name);
-			runInAction(() => {
-				const user = root.room?.users?.find((u) => u.identity === senderIdentity);
-				if (user) {
-					user.name = name;
-					root.room.usersTrigger += 1;
-				}
-			});
+		room.on("nameReceived", (name, identity, color) => {
+			this.receiveProfile(identity, name, color);
 		});
 
 		room.on("dataChannelOpen", (identity) => {
 			if (isEmpty(this._currentName)) return;
-			const payload = JSON.stringify({ type: "name", name: this._currentName });
+			const payload = JSON.stringify({ type: "name", name: this._currentName, color: root.settings.avatarColor });
 			this.room?.sendDataTo(identity, payload);
 		});
 

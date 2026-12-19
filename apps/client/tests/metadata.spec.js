@@ -18,7 +18,7 @@ for (const [ key, name, domain, html, language ] of [
 		await expect(page.locator("meta[property=\"og:title\"]")).toHaveAttribute("content", name);
 		await expect(page.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", name);
 		await expect(page.locator("meta[name=\"twitter:title\"]")).toHaveAttribute("content", name);
-		const imageVersion = key === "govoice" ? "govoice-1" : "graphite-4";
+		const imageVersion = key === "govoice" ? "govoice-1" : "duet-1";
 		const image = await page.locator("meta[property=\"og:image\"]").getAttribute("content");
 		expect(image).toBe(`https://${domain}/og-${key}.png?v=${imageVersion}`);
 		await expect(page.locator("meta[name=\"twitter:image\"]")).toHaveAttribute("content", image);
@@ -33,7 +33,7 @@ for (const [ key, name, domain, html, language ] of [
 		expect(manifest.name).toBe("sozvon");
 		expect(manifest.short_name).toBe("sozvon");
 		expect(manifest.lang).toBe("ru");
-		expect(manifest.theme_color).toBe("#101010");
+		expect(manifest.theme_color).toBe("#0e1114");
 		expect(manifest.start_url).toBe("/");
 		expect(manifest.icons).toHaveLength(4);
 		for (const icon of manifest.icons) {
@@ -50,6 +50,6 @@ test("browser and Apple icon fallbacks contain actual image files", async({ page
 	expect(pngSize(await (await request.get(apple)).body())).toEqual([ 180, 180 ]);
 	const png = await page.locator("link[rel=icon][type=\"image/png\"]").getAttribute("href");
 	expect(pngSize(await (await request.get(png)).body())).toEqual([ 64, 64 ]);
-	const ico = await request.get("/favicon.ico?v=graphite-3");
+	const ico = await request.get("/favicon.ico?v=duet-1");
 	expect((await ico.body()).subarray(0, 6).toString("hex")).toBe("000001000300");
 });

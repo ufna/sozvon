@@ -47,5 +47,15 @@
 	"tooltip.invite": "Einladen",
 	"tooltip.swap_camera": "Kamera wechseln",
 	"tooltip.volume": "Lautstärke",
-	"tooltip.leave": "Verlassen"
+	"tooltip.leave": "Verlassen",
+	"conference.color": "Vogelfarbe",
+	"conference.custom_color": "Eigene Farbe",
+	"conference.hue": "Farbton",
+	"common.done": "Fertig",
+	"settings.sound": "Ton",
+	"settings.video": "Video",
+	"settings.screen": "Bildschirm",
+	"conference.mute": "Stummschalten",
+	"conference.unmute": "Ton an",
+	"conference.speaking": "Spricht"
 }

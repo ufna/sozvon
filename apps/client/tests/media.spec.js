@@ -2,6 +2,22 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
+async function verifyViewModes(page, index) {
+	const tiles = page.getByRole("group", { name: /Participants|Участники/, exact: true }).locator(":scope > div");
+	const expand = tiles.nth(index).getByRole("button", { name: /Enlarge participant|Увеличить участника/ });
+	const theater = page.getByRole("button", { name: /Theater mode|Режим просмотра/ });
+	const grid = page.getByRole("button", { name: /Return to grid|Вернуться к сетке/ });
+	const strip = page.getByRole("separator", { name: /Participant|панели участников/i });
+	await expand.click();
+	await expect(strip).toBeVisible();
+	await theater.click();
+	await expect(strip).toBeHidden();
+	await theater.click();
+	await expect(strip).toBeVisible();
+	await grid.click();
+	await expect(expand).toBeVisible();
+}
+
 for (const mode of [ "sfu", "p2p" ]) {
 	test(`${mode}: audio, video, screen share, chat, reload and return to meeting`, async({ browser, browserName }) => {
 		test.setTimeout(90000);
@@ -20,9 +36,17 @@ for (const mode of [ "sfu", "p2p" ]) {
 				const join = page.getByRole("button", { name: /Join|Присоединиться|Войти/ });
 				await join.locator("..").getByRole("button", { name: /Settings|Настройки/, exact: true }).click(); await expect(page.getByRole("dialog")).toBeVisible();
 				await page.getByRole("dialog").getByRole("button", { name: /Close|Закрыть/, exact: true }).click();
+				if (page === first) {
+					await page.getByRole("button", { name: /Custom color|Свой цвет/ }).click();
+					const picker = page.locator("dialog.bird-picker");
+					await picker.getByLabel("HEX").fill("#23cabc");
+					await picker.locator("button[type=submit]").click();
+				}
 				await join.click();
 				await expect(join).not.toBeVisible();
 			}
+			const remoteBird = second.getByRole("group", { name: /Participants|Участники/, exact: true }).locator("svg.songbird[data-flip=true]").first();
+			await expect(remoteBird).toHaveCSS("color", "rgb(35, 202, 188)", { timeout: 20000 });
 			for (const page of [ first, second ]) {
 				await expect(page.locator("button[data-shortcut=C]")).toBeVisible({ timeout: 20000 });
 				if (browserName === "chromium") {
@@ -37,6 +61,18 @@ for (const mode of [ "sfu", "p2p" ]) {
 				await expect.poll(() => second.locator("audio").evaluateAll((tracks) => tracks.filter((v) => v.srcObject && v.readyState >= 2).length), { timeout: 20000 }).toBeGreaterThan(0);
 			}
 			if (browserName === "chromium") {
+				await verifyViewModes(first, 0);
+				const peerVolume = first.getByRole("group", { name: /Participants|Участники/, exact: true }).getByRole("button", { name: /Volume|Громкость/, exact: true });
+				await peerVolume.click();
+				const panel = first.locator(".volume-panel:popover-open");
+				await panel.getByRole("slider").press("ArrowLeft");
+				const playback = () => first.locator("audio").first().evaluate((audio) => audio.volume);
+				await expect.poll(playback).toBeCloseTo(0.95);
+				await panel.getByRole("button").click();
+				await expect.poll(playback).toBe(0);
+				await panel.getByRole("button").click();
+				await expect.poll(playback).toBeCloseTo(0.95);
+				await peerVolume.click();
 				await first.locator("button[data-shortcut=V]").click();
 				await expect.poll(() => second.locator("video").evaluateAll((videos) => videos.filter((v) => v.srcObject && v.readyState >= 2 && v.videoWidth > 0).length), { timeout: 20000 }).toBe(1);
 				await first.locator("button[data-shortcut=V]").click();
@@ -49,6 +85,7 @@ for (const mode of [ "sfu", "p2p" ]) {
 				await first.locator("button[data-shortcut=S]").click();
 				await expect(first.locator("button[data-shortcut=S]")).toHaveAttribute("aria-pressed", "true");
 				await expect.poll(() => second.locator("video").evaluateAll((videos) => videos.filter((v) => v.srcObject && v.readyState >= 2 && v.videoWidth > 0).length), { timeout: 20000 }).toBe(3);
+				await verifyViewModes(first, 1);
 				await first.locator("button[data-shortcut=S]").click();
 				await expect(first.locator("button[data-shortcut=S]")).toHaveAttribute("aria-pressed", "false");
 				await expect.poll(() => second.locator("video").evaluateAll((videos) => videos.filter((v) => v.srcObject && v.readyState >= 2 && v.videoWidth > 0).length), { timeout: 20000 }).toBe(2);
@@ -67,6 +104,7 @@ for (const mode of [ "sfu", "p2p" ]) {
 			for (const page of [ first, second ]) await page.locator("button[data-shortcut=C]").click();
 			await first.locator("textarea").fill("voice integration message"); await first.locator("textarea").press("Enter");
 			await expect(second.getByText("voice integration message", { exact: true })).toBeVisible();
+			await expect(second.getByText("Voice Test", { exact: true }).filter({ has: second.locator("svg.songbird") })).toHaveCSS("color", "rgb(35, 202, 188)");
 			await second.reload(); await second.getByRole("button", { name: /Join|Присоединиться|Войти/ }).click();
 			await expect(second.getByRole("button", { name: /Join|Присоединиться|Войти/ })).not.toBeVisible();
 			await expect(second.locator("button[data-shortcut=C]")).toBeVisible({ timeout: 20000 });
