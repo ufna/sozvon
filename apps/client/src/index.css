@@ -80,6 +80,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 	outline-offset: 2px;
 }
 textarea, input, [data-selectable] { user-select: text; }
+.glyph { display: inline-flex; flex: none; }
+.glyph > svg { width: 100%; height: 100%; }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; line-height: 1; }
 .brand-symbol { display: block; width: 36px; height: 36px; flex-shrink: 0; background: var(--accent); mask: var(--brand-mask) center / contain no-repeat; }
 .brand-name { display: block; flex-shrink: 0; height: .76em; font-size: 25px; line-height: 0; }

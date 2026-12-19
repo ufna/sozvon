@@ -28,6 +28,12 @@ export function getLocale() {
 	return detectLocale();
 }
 
+export function applyDocumentLocale() {
+	const locale = getLocale();
+	document.documentElement.lang = locale;
+	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+}
+
 export function setLocale(code) {
 	runInAction(() => {
 		root.settings.language = code;

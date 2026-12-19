@@ -324,10 +324,6 @@
 	position: absolute; inset-inline-start: 12px; bottom: 12px; min-height: 36px; background: #101113c9; color: var(--text); padding: 5px 8px; border-radius: 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px);
 }
 
-.conference_user_name > i {
-	flex-shrink: 0;
-}
-
 .conference_user_container_minimized .conference_user_name {
 	font-size: 12px;
 	min-height: 26px;

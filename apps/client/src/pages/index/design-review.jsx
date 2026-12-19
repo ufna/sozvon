@@ -1,5 +1,5 @@
 import { runInAction } from "mobx";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 
 import Brand from "@/components/brand.jsx";
 import Icon from "@/components/icon.jsx";
@@ -96,7 +96,7 @@ export default function DesignReview() {
 		const query = new URLSearchParams(location.search).get("view");
 		return validViews.includes(query) ? query : "home";
 	});
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const originalLanguage = root.settings.language;
 		const originalTitle = document.title;
 		document.title = "sozvon";

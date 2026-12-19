@@ -161,7 +161,7 @@ test("a two-person audio call shares a perch and keeps both names inside the roo
 			const [ a, b ] = Array.from(group.querySelectorAll("svg.songbird"), (bird) => bird.getBoundingClientRect());
 			return a.width > 0 && a.right < b.left && Math.abs(a.bottom - b.bottom) < 1 &&
 				Array.from(group.querySelectorAll(":scope > div")).every((tile) => {
-					const label = tile.querySelector("i.fa-microphone").parentElement.getBoundingClientRect();
+					const label = tile.querySelector(".glyph").parentElement.getBoundingClientRect();
 					return label.top > a.bottom && label.bottom <= room.bottom && label.left >= room.left && label.right <= room.right;
 				});
 		})).toBe(true);
@@ -431,28 +431,34 @@ test("the return button is available in the review and opens the lobby", async({
 	await expect(page.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
 });
 
-for (const identity of [ "sozvon", "govoice" ]) {
-	test(`${identity} wordmark stays fixed while the interface font loads`, async({ page }) => {
-		await page.addInitScript((brand) => localStorage.setItem("govoice.identity", brand), identity);
-		let release;
-		const fontGate = new Promise((resolve) => release = resolve);
-		await page.route("**/static/fonts/*.woff2", async(route) => {
-			await fontGate;
-			await route.continue();
+for (const [ identity, language ] of [ [ "sozvon", "ru" ], [ "govoice", "en" ] ]) {
+	test(`${identity} paints its wordmark, labels and icons without a font swap`, async({ page }) => {
+		const requests = [];
+		page.on("request", (request) => {
+			if (request.resourceType() === "font" && (/^https?:/).test(request.url())) requests.push(request.url());
 		});
-		try {
-			await page.goto("/design?embed=1&view=home&return=1", { waitUntil: "domcontentloaded" });
-			const brand = page.locator(".brand");
-			await expect(brand.locator(".brand-name svg")).toBeVisible();
-			const before = await brand.boundingBox();
-			release();
-			await page.evaluate(() => document.fonts.ready);
-			const after = await brand.boundingBox();
-			for (const key of [ "x", "y", "width", "height" ]) expect(Math.abs(before[key] - after[key])).toBeLessThan(0.1);
-		} finally {
-			release();
-			await page.unrouteAll({ behavior: "wait" });
-		}
+		await page.addInitScript(({ identity, language }) => {
+			localStorage.setItem("govoice.identity", identity);
+			localStorage.setItem("settings", JSON.stringify({ language }));
+			const observer = new MutationObserver(() => {
+				if (!document.querySelector("main button span")) return;
+				observer.disconnect();
+				window.firstFonts = Array.from(document.fonts).filter((face) => face.family === "Roboto Flex").map((face) => face.status);
+			});
+			observer.observe(document, { subtree: true, childList: true });
+		}, { identity, language });
+		await page.goto("/", { waitUntil: "domcontentloaded" });
+		const brand = page.locator(".brand");
+		await expect(brand.locator(".brand-name svg")).toBeVisible();
+		const before = await brand.boundingBox();
+		const fonts = await page.evaluate(() => window.firstFonts);
+		expect(fonts.length).toBeGreaterThan(0);
+		expect(fonts.every((status) => status === "loaded")).toBe(true);
+		await page.evaluate(() => document.fonts.ready);
+		expect(await brand.boundingBox()).toEqual(before);
+		await expect(page.locator("header button svg")).toHaveCSS("width", "24px");
+		await expect(page.locator("footer a svg")).toHaveCSS("width", "22px");
+		expect(requests).toEqual([]);
 	});
 }
 

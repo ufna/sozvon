@@ -1,6 +1,4 @@
 
-import "@fortawesome/fontawesome-free/css/all.css";
-
 import { BackgroundBlur, supportsBackgroundProcessors } from "@livekit/track-processors";
 import { ConnectionState, LocalVideoTrack, Track } from "livekit-client";
 import { runInAction } from "mobx";
@@ -22,7 +20,7 @@ import { birdColor, birdStyle } from "@/utils/bird-color.js";
 import { copyText } from "@/utils/clipboard.js";
 import { useData } from "@/utils/data-hook.js";
 import { jsonFetch } from "@/utils/fetch.js";
-import { getLocale, t } from "@/utils/locale.js";
+import { applyDocumentLocale, t } from "@/utils/locale.js";
 import { generateRoboName } from "@/utils/user-generator.js";
 import { cn, isEmpty, isValid } from "@/utils/utils.js";
 
@@ -360,7 +358,7 @@ function ConferenceUserEntrance({ data, preview = false }) {
 						controller?.sendName(newName);
 					}} />
 				</div>
-				{canSwapCamera && previewCamera && <button className={cn(styles.conference_user_control_button, styles.lobby_swap_camera)} aria-label={t("tooltip.swap_camera")} title={t("tooltip.swap_camera")} onClick={onSwapCamera}><i className="fa-solid fa-arrows-rotate"></i></button>}
+				{canSwapCamera && previewCamera && <button className={cn(styles.conference_user_control_button, styles.lobby_swap_camera)} aria-label={t("tooltip.swap_camera")} title={t("tooltip.swap_camera")} onClick={onSwapCamera}><Icon name="rotate" size="1em" /></button>}
 			</div>
 		</div>
 		<ConferenceUserEntranceButtons data={data} preview={preview} />
@@ -453,7 +451,7 @@ function ConferenceUserEntranceButtons({ data, preview = false }) {
 			<Icon name="settings" size={22} />
 		</button>
 		<button className={cn(styles.conference_entrance_button, styles.conference_button_green)} onClick={onEnter}>
-			<i className="fa-solid fa-phone"></i>
+			<Icon name="phone" size="1em" />
 			<div className={styles.conference_entrance_button_text}>
 				{t("conference.join")}
 			</div>
@@ -647,24 +645,24 @@ function ConferenceUser({ data, mode = USER_MODE.default, channel = USER_CHANNEL
 					});
 					controller?.sendName(newName);
 				}} /> : <div>{userName}</div> }
-				{ microphone ? <i className="fa-solid fa-microphone"></i> : <i className="fa-solid fa-microphone-slash"></i> }
-				{ !main && userVolume === 0 ? <i className="fa-solid fa-volume-xmark"></i> : null }
+				<Icon name={microphone ? "microphone" : "microphoneOff"} size="1em" />
+				{ !main && userVolume === 0 ? <Icon name="muted" size="1em" /> : null }
 			</div>
 			<div className={styles.conference_user_controls}>
 				{ (mediaInProgress || preview) && mode !== USER_MODE.maximized ? <>
 					<button aria-label={t("conference.maximize")} title={t("conference.maximize")} className={styles.conference_user_control_button} onClick={onMaximize}>
-						<i className="fa-solid fa-maximize"></i>
+						<Icon name="maximize" size="1em" />
 					</button>
 					{ mode === USER_MODE.default && onEnterTheater ? <button aria-label={t("conference.theater")} title={t("conference.theater")} className={styles.conference_user_control_button} onClick={() => onEnterTheater(data.identity, channel)}>
-						<i className="fa-solid fa-expand"></i>
+						<Icon name="expand" size="1em" />
 					</button> : null }
 				</> : null }
 				{ mode === USER_MODE.maximized ? <>
 					<button aria-label={t("conference.minimize")} title={t("conference.minimize")} className={styles.conference_user_control_button} onClick={onMinimized}>
-						<i className="fa-solid fa-minimize"></i>
+						<Icon name="minimize" size="1em" />
 					</button>
 					<button aria-label={t("conference.theater")} title={t("conference.theater")} aria-pressed={theater} className={styles.conference_user_control_button} onClick={onTheater}>
-						<i className={theater ? "fa-solid fa-compress" : "fa-solid fa-expand"}></i>
+						<Icon name={theater ? "compress" : "expand"} size="1em" />
 					</button>
 				</> : null }
 				{!main && <VolumeButton identity={data.identity} className={styles.conference_user_control_button} />}
@@ -1184,7 +1182,7 @@ export function Conference({ preview = false }) {
 						<Icon name="settings" size={22} />
 					</button>
 					<button className={cn(styles.conference_button, styles.safe_driving_toggle)} onClick={() => setSafeDriving(true)} aria-label={t("safe_driving.title")} data-tooltip={t("safe_driving.title")}>
-						<i className="fa-solid fa-car"></i>
+						<Icon name="car" size="1em" />
 					</button>
 					<details className={styles.mobile_more} onClick={(e) => {
 						if (e.target.closest("button")) e.currentTarget.open = false;
@@ -1222,7 +1220,7 @@ export function Conference({ preview = false }) {
 				<div className={styles.safe_driving_overlay}>
 					<div className={styles.safe_driving_content}>
 						<button aria-label={microphone ? t("safe_driving.tap_to_mute") : t("safe_driving.tap_to_unmute")} aria-pressed={!!microphone} className={cn(styles.safe_driving_mic, microphone ? styles.safe_driving_mic_on : styles.safe_driving_mic_off)} onClick={onMicrophone}>
-							<i className={microphone ? "fa-solid fa-microphone" : "fa-solid fa-microphone-slash"}></i>
+							<Icon name={microphone ? "microphone" : "microphoneOff"} size="1em" />
 						</button>
 						<div className={styles.safe_driving_status}>
 							{microphone ? t("safe_driving.tap_to_mute") : t("safe_driving.tap_to_unmute")}
@@ -1243,17 +1241,17 @@ export function Conference({ preview = false }) {
 			}
 			{ copyToast ?
 				<div className={styles.copy_toast} role={copyToast === "failed" ? "alert" : "status"}>
-					<i className={copyToast === "failed" ? "fa-solid fa-xmark" : "fa-solid fa-check"}></i> {t(copyToast === "failed" ? "toast.copy_failed" : "toast.invite_copied")}
+					<Icon name={copyToast === "failed" ? "close" : "check"} /> {t(copyToast === "failed" ? "toast.copy_failed" : "toast.invite_copied")}
 				</div> :
 				null }
 			{ reconnecting ?
 				<div className={styles.reconnect_toast} role="status">
-					<i className="fa-solid fa-wifi"></i> {t("toast.network_issues")}
+					<Icon name="wifi" size="1em" /> {t("toast.network_issues")}
 				</div> :
 				null }
 			{ isValid(error) ?
 				<div className={styles.error_toast} role="alert">
-					<i className="fa-solid fa-circle-exclamation"></i> {error}
+					<Icon name="alert" size="1em" /> {error}
 				</div> :
 				null }
 			{ settingsOpen ? <SettingsPopup controller={controller} onClose={() => setSettingsOpen(false)} /> : null }
@@ -1264,7 +1262,7 @@ export function Conference({ preview = false }) {
 		{t("conference.loading")}
 		{ isValid(error) ?
 			<div className={styles.error_toast} role="alert">
-				<i className="fa-solid fa-circle-exclamation"></i> {error}
+				<Icon name="alert" size="1em" /> {error}
 			</div> :
 			null }
 	</div>;
@@ -1355,7 +1353,7 @@ export function MenuPage({ onCreatePreview, onReturnPreview }) {
 
 
 	return <div className={styles.main}>
-		<header className={styles.home_header}><button className={styles.icon_button} onClick={() => setSettingsOpen(true)} aria-label={t("settings.title")}><Icon name="settings" /></button></header>
+		<header className={styles.home_header}><button className={styles.icon_button} onClick={() => setSettingsOpen(true)} aria-label={t("settings.title")}><Icon name="settings" size={24} /></button></header>
 		<main className={styles.home_content}>
 			<div className={styles.home_actions}>
 				<div className={styles.home_identity}><Brand duet /></div>
@@ -1365,14 +1363,12 @@ export function MenuPage({ onCreatePreview, onReturnPreview }) {
 				<label className={styles.p2p_row} title={t("menu.p2p_explanation")}><button className={cn(styles.main_p2p_switch, p2p && styles.main_p2p_switch_on)} role="switch" aria-label="P2P" aria-checked={p2p} onClick={() => setP2p(!p2p)}><span className={styles.main_p2p_switch_thumb} /></button><span>P2P</span></label>
 			</div>
 		</main>
-		<footer className={styles.home_footer}><a href="https://github.com/ufna/sozvon" target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub"><i aria-hidden="true" className="fa-brands fa-github" /></a></footer>
+		<footer className={styles.home_footer}><a href="https://github.com/ufna/sozvon" target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub"><Icon name="github" size={22} /></a></footer>
 		{settingsOpen && <SettingsPopup controller={null} onClose={() => setSettingsOpen(false)} />}
 	</div>;
 }
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
-
-const RTL_LOCALES = [ "ar" ];
 
 export default function Page() {
 	const [ { roomId, p2p } ] = useState(() => {
@@ -1384,11 +1380,7 @@ export default function Page() {
 
 	const language = useData(() => root.settings.language);
 
-	useEffect(() => {
-		const dir = RTL_LOCALES.includes(getLocale()) ? "rtl" : "ltr";
-		document.documentElement.dir = dir;
-		document.documentElement.lang = getLocale();
-	}, [ language ]);
+	useLayoutEffect(applyDocumentLocale, [ language ]);
 
 	useEffect(() => {
 		const blurOk = supportsBackgroundProcessors();

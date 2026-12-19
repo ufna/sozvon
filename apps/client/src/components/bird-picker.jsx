@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 
 import Bird from "@/components/bird.jsx";
+import Icon from "@/components/icon.jsx";
 import { birdStyle, FEATHERS, validColor } from "@/utils/bird-color.js";
 import { t } from "@/utils/locale.js";
 
@@ -53,7 +54,7 @@ export default function BirdPicker({ color, onChange }) {
 			<button className="custom-feather" aria-pressed={!FEATHERS.includes(color)} aria-label={t("conference.custom_color")} onClick={() => {
 				update(fromHex(color));
 				dialog.current.showModal();
-			}}><i className="fa-solid fa-plus" /></button>
+			}}><Icon name="plus" size={16} /></button>
 		</div>
 		<dialog ref={dialog} className="bird-picker" aria-label={t("conference.color")} onClick={(e) => {
 			if (e.target === e.currentTarget) dialog.current.close();
@@ -65,7 +66,7 @@ export default function BirdPicker({ color, onChange }) {
 					dialog.current.close();
 				}
 			}}>
-				<header><strong>{t("conference.color")}</strong><button type="button" aria-label={t("common.close")} onClick={() => dialog.current.close()}><i className="fa-solid fa-xmark" /></button></header>
+				<header><strong>{t("conference.color")}</strong><button type="button" aria-label={t("common.close")} onClick={() => dialog.current.close()}><Icon name="close" /></button></header>
 				<div className="ink-plane" role="group" tabIndex={0} aria-label={t("conference.custom_color")} onKeyDown={step}
 					onPointerDown={(e) => {
 						e.currentTarget.setPointerCapture(e.pointerId);

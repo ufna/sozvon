@@ -1,4 +1,22 @@
+import github from "@fortawesome/fontawesome-free/svgs/brands/github.svg?raw";
+import rotate from "@fortawesome/fontawesome-free/svgs/solid/arrows-rotate.svg?raw";
+import car from "@fortawesome/fontawesome-free/svgs/solid/car.svg?raw";
+import alert from "@fortawesome/fontawesome-free/svgs/solid/circle-exclamation.svg?raw";
+import compress from "@fortawesome/fontawesome-free/svgs/solid/compress.svg?raw";
+import expand from "@fortawesome/fontawesome-free/svgs/solid/expand.svg?raw";
+import maximize from "@fortawesome/fontawesome-free/svgs/solid/maximize.svg?raw";
+import microphone from "@fortawesome/fontawesome-free/svgs/solid/microphone.svg?raw";
+import microphoneOff from "@fortawesome/fontawesome-free/svgs/solid/microphone-slash.svg?raw";
+import minimize from "@fortawesome/fontawesome-free/svgs/solid/minimize.svg?raw";
+import phone from "@fortawesome/fontawesome-free/svgs/solid/phone.svg?raw";
+import muted from "@fortawesome/fontawesome-free/svgs/solid/volume-xmark.svg?raw";
+import wifi from "@fortawesome/fontawesome-free/svgs/solid/wifi.svg?raw";
 import React from "react";
+
+// Use only the bundled SVGs. No icon should wait for a webfont.
+const glyphs = {
+	github, rotate, car, alert, compress, expand, maximize, microphone, microphoneOff, minimize, phone, muted, wifi,
+};
 
 const paths = {
 	chevronDown: <path d="m6 9 6 6 6-6" />,
@@ -24,5 +42,8 @@ const paths = {
 };
 
 export default function Icon({ name, size = 20 }) {
+	if (Object.hasOwn(glyphs, name)) {
+		return <span className="glyph" aria-hidden="true" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: glyphs[name] }} />;
+	}
 	return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }

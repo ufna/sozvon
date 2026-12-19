@@ -14,7 +14,7 @@ components and is not a complete dependency inventory.
 | LiveKit track processors | Apache-2.0 | Browser media processing. |
 | Express and ws | MIT | API and WebSocket signaling. |
 | grammY | MIT | Optional Telegram bot. |
-| Font Awesome Free | CC BY 4.0 icons; SIL OFL 1.1 fonts; MIT code | Browser icons and bundled webfonts. |
+| Font Awesome Free | CC BY 4.0 icons; SIL OFL 1.1 fonts; MIT code | Bundled SVG icons. |
 
 The SFU container builds upstream LiveKit, rather than vendoring its source here.
 The single-image distribution also includes Caddy (Apache-2.0); its
@@ -25,7 +25,9 @@ binary distribution. The SFU Go module manifests identify the dependency inputs.
 
 ## Fonts and brand lettering
 
-Roboto Flex files in `apps/client/public/static/fonts/` are used by the UI.
+The UI embeds local Roboto Flex subsets from `apps/client/src/assets/fonts/`.
+The script `apps/client/scripts/prepare-ui-fonts.py` generates these files from
+the originals in `apps/client/public/static/fonts/`, preserving variable weight.
 The upstream [SIL OFL text](docs/licenses/roboto-flex-OFL.txt) is preserved here.
 The Duet wordmark uses outlined Archivo lettering (weight 900, width 114).
 The [Archivo OFL](docs/licenses/archivo-OFL.txt) is also distributed with the

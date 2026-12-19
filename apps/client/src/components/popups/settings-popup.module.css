@@ -263,7 +263,6 @@
 .settings_scroll > * { flex: none; }
 .settings .group { background: transparent; padding: 0; border: 0; gap: 8px; }
 .settings .group_title { color: var(--text); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; }
-.settings .group_title i, .settings .title i { display: none; }
 .tabs { display: flex; gap: 4px; background: #101317; border-radius: 24px; padding: 4px; }
 .tabs button { flex: 1; min-height: 37px; border-radius: 20px; font-size: 14px; }
 .tabs button[aria-pressed=true] { background: #30353a; }

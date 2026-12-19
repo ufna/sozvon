@@ -1,7 +1,7 @@
-
 import { runInAction } from "mobx";
 import React, { useEffect, useRef, useState } from "react";
 
+import Icon from "@/components/icon.jsx";
 import Select from "@/components/select.jsx";
 import { VolumeSlider } from "@/components/volume.jsx";
 import root from "@/data/root-data.js";
@@ -266,9 +266,9 @@ export default function SettingsPopup({ controller, onClose }) {
 	return <div ref={dialogRef} className={styles.overlay} aria-modal="true" role="dialog" aria-label={t("settings.title")} onClick={onOverlayClick} onKeyDown={onDialogKey}>
 		<div className={styles.settings}>
 			<div className={styles.header}>
-				<div className={styles.title}><i className="fa-solid fa-gear"></i> {t("settings.title")}</div>
+				<div className={styles.title}>{t("settings.title")}</div>
 				<button className={styles.close} aria-label={t("common.close")} onClick={onClose}>
-					<i className="fa-solid fa-xmark"></i>
+					<Icon name="close" />
 				</button>
 			</div>
 			<div className={styles.tabs}>
@@ -281,7 +281,7 @@ export default function SettingsPopup({ controller, onClose }) {
 				<div className={styles.settings_scroll} ref={scrollRef}>
 					{tab === "sound" && <>
 						<div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-globe"></i> {t("settings.language")}</div>
+							<div className={styles.group_title}>{t("settings.language")}</div>
 							<div className={styles.row}>
 								<div className={styles.control}>
 									<Select label={t("settings.language")} value={language} onChange={setLocale}>
@@ -291,7 +291,7 @@ export default function SettingsPopup({ controller, onClose }) {
 							</div>
 						</div>
 						<div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-microphone"></i> {t("settings.microphone")}</div>
+							<div className={styles.group_title}>{t("settings.microphone")}</div>
 							<div className={styles.row}>
 								<div className={styles.label}>{t("settings.device")}</div>
 								<div className={styles.control}>
@@ -309,7 +309,7 @@ export default function SettingsPopup({ controller, onClose }) {
 							</div>
 						</div>
 						{ speakerDevices.length > 0 ? <div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-headphones"></i> {t("settings.speaker")}</div>
+							<div className={styles.group_title}>{t("settings.speaker")}</div>
 							<div className={styles.row}>
 								<div className={styles.label}>{t("settings.device")}</div>
 								<div className={styles.control}>
@@ -324,7 +324,7 @@ export default function SettingsPopup({ controller, onClose }) {
 					</>}
 					{tab === "video" && <>
 						<div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-video"></i> {t("settings.camera")}</div>
+							<div className={styles.group_title}>{t("settings.camera")}</div>
 							<div className={styles.row}>
 								<div className={styles.label}>{t("settings.device")}</div>
 								<div className={styles.control}>
@@ -369,7 +369,7 @@ export default function SettingsPopup({ controller, onClose }) {
 					</>}
 					{tab === "screen" && <>
 						<div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-desktop"></i> {t("settings.screen_share")}</div>
+							<div className={styles.group_title}>{t("settings.screen_share")}</div>
 							<div className={styles.row}>
 								<div className={styles.label}>{t("settings.quality")}</div>
 								<div className={styles.control}>
@@ -378,7 +378,7 @@ export default function SettingsPopup({ controller, onClose }) {
 							</div>
 						</div>
 						<div className={styles.group}>
-							<div className={styles.group_title}><i className="fa-solid fa-eye"></i> {t("settings.incoming_video")}</div>
+							<div className={styles.group_title}>{t("settings.incoming_video")}</div>
 							<div className={styles.row}>
 								<div className={styles.label}>{t("settings.receive")}</div>
 								<div className={styles.control}>
