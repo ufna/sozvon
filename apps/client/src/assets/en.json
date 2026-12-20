@@ -211,6 +211,7 @@
 	"stage.included": "Presentations, Q&A and recording. Guests join free.",
 	"stage.aiBusy": "AI recording in progress",
 	"stage.aiCap": "Transcription ends at this limit. Each started minute counts.",
+	"stage.partialTranscript": "Transcription was interrupted. Transcript saved through",
 	"stage.truncated": "Transcript limited to the remaining minutes.",
 	"stage.aiUnavailable": "Transcription is currently unavailable",
 	"stage.aiQuestion": "AI question",

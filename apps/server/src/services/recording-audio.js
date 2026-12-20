@@ -30,7 +30,7 @@ export function speechExcerpt(pcm, start) {
 	wav.write("data", 36);
 	wav.writeUInt32LE(size, 40);
 	pcm.copy(wav, 44, left, right);
-	return { at: start + Math.floor(left / bytesPerSecond), wav };
+	return { at: start + Math.floor(left / bytesPerSecond), wav, end: start + pcm.length / bytesPerSecond };
 }
 
 // Decode only the allowed part once. The pipe applies backpressure while a

@@ -58,6 +58,16 @@ test("decode once, skip muted chunks, clip at quota and retain a partial final c
 	assert.deepEqual(all.transcript.map((row) => row.at), [ 30, 60 ]);
 	assert.equal(sizes.length, 3);
 	assert.ok(sizes[2] <= 6 * 32000 + 44);
+	let sent = 0;
+	const partial = await makeNotes(source, {}, async(options, instructions, content) => {
+		if (content[0].type === "input_text") return "Partial notes";
+		if (++sent === 2) throw new Error("Persistent gateway failure");
+		return "First part";
+	});
+	assert.equal(partial.interruptedAt, 60);
+	assert.equal(partial.minutes, 1);
+	assert.equal(partial.summary, "Partial notes");
+	assert.deepEqual(partial.transcript, [ { at: 30, text: "First part" } ]);
 	await assert.rejects(makeNotes(source, {}, async() => {
 		throw new Error("Provider unavailable");
 	}), /Provider unavailable/);
@@ -67,7 +77,7 @@ test("OpenAI uses low effort on Astra and retries only short explicit throttles 
 	const options = { model: "gpt-6.3-astra", key: "test" };
 	const input = [ { type: "input_text", text: "Sample" } ];
 	const delays = [];
-	const responses = [ 429, 503, 200 ];
+	const responses = [ 502, 429, 200 ];
 	const send = async(url, opts) => {
 		assert.equal(url, "https://api.rout.im/v1/responses");
 		assert.equal(opts.redirect, "error");
@@ -85,4 +95,7 @@ test("OpenAI uses low effort on Astra and retries only short explicit throttles 
 	responses.push(403, 429);
 	await assert.rejects(openAIResponse(options, "Notes", input, send, (n) => delays.push(n)), /unavailable/);
 	assert.deepEqual(responses, [ 429 ]);
+	responses.push(503, 504, 200);
+	await assert.rejects(openAIResponse(options, "Notes", input, send, (n) => delays.push(n)), /unavailable/);
+	assert.deepEqual(responses, [ 200 ]);
 });

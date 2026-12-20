@@ -788,7 +788,8 @@ function Playback({ room, clip, change, request }) {
 		</div>
 		{!!marks.length && <><h2>{label("marks")}</h2><div className={s.actions}>{marks.map(time)}</div></>}
 		{notes && <><h2>{label("ai")}</h2>
-			{notes.truncated && <p>{label("truncated")}</p>}
+			{notes.interruptedAt !== undefined ? <p role="status">{label("partialTranscript")} {stamp(notes.interruptedAt)}</p> :
+				notes.truncated && <p>{label("truncated")}</p>}
 			<section>{notes.summaryFailed ? label("summaryFailed") : !notes.transcript.length ? label("noSpeech") : cited(notes.summary)}</section>
 			{room.owner && !room.proExpired && room.features.ai && !!clip.localSpeech === room.features.localSpeech && notes.transcript.length > 0 && <>
 				{room.aiQuota && <div className={s.balance}>{label("aiLeft")} {questions(room.aiQuota.questions)}</div>}
