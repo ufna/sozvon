@@ -53,6 +53,7 @@
 	"stage.mark": "Add bookmark",
 	"stage.marks": "My bookmarks",
 	"stage.ended": "Meeting ended",
+	"stage.summarizing": "Preparing notes…",
 	"stage.pending": "Preparing meeting materials…",
 	"stage.failed": "Some meeting materials could not be prepared.",
 	"stage.deleted": "Materials deleted",

@@ -40,11 +40,12 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		const available = db.prepare("SELECT 1 FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) LIMIT 1").get(event, Number(owner));
 		return { hasRecordings: !!available, recording: clip && { id: clip.id, started: clip.started, audio: clip.audio, video: clip.video, ai: clip.ai, localSpeech: clip.localSpeech } };
 	}
+	const progress = new Map();
 	function list(event, owner) {
 		return db.prepare("SELECT state, published, body FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) ORDER BY rowid DESC")
 			.all(event, Number(owner)).map(({ state, published, body }) => {
 				const { capture, aiLimit, ...clip } = JSON.parse(body);
-				return { ...clip, processing: state, published: !!published };
+				return { ...clip, progress: progress.get(clip.id), processing: state, published: !!published };
 			});
 	}
 	function get(event, id, owner) {
@@ -87,13 +88,14 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 	async function process(clip) {
 		let used = 0;
 		try {
-			const { processing, files, notes } = await recorder.finish(clip);
+			const { processing, files, notes } = await recorder.finish(clip, (value) => progress.set(clip.id, value));
 			if (clip.ai && processing === "ready") used = Math.min(clip.aiLimit || 240, notes?.minutes || 1);
 			db.prepare("UPDATE recordings SET state=?, body=?, notes=? WHERE id=?")
 				.run(processing, JSON.stringify({ ...clip, files }), JSON.stringify(notes || null), clip.id);
 		} catch {
 			db.prepare("UPDATE recordings SET state='failed' WHERE id=?").run(clip.id);
 		} finally {
+			progress.delete(clip.id);
 			if (clip.ai) billing.settle(clip.id, used);
 		}
 	}

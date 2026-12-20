@@ -708,7 +708,8 @@ function Recordings({ room, send, request }) {
 			{new Date(item.started).toLocaleString(document.documentElement.lang, { dateStyle: "short", timeStyle: "medium" })}
 			{item.ai && " AI"}
 		</button>)}</div>}
-		{current?.processing === "pending" && <p>{label("pending")}</p>}
+		{current?.processing === "pending" && <p role="status">{current.progress === 100 ? label("summarizing") :
+			current.progress > 0 ? label("aiOnly") + " " + current.progress + "%" : label("pending")}</p>}
 		{error && <p role="alert">{label("error")}</p>}
 		{!list.length && revision > 0 && <p>{label("deleted")}</p>}
 		{clip && current?.id === clip.id && <Playback key={clip.id} room={room} clip={clip} change={change} request={request} />}

@@ -7,13 +7,13 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import jwt from "jsonwebtoken";
-import { TrackSource } from "livekit-server-sdk";
+import { EgressStatus, TrackSource } from "livekit-server-sdk";
 
 process.env.LIVE_SECRET = "l".repeat(64);
 process.env.SIGNALING_SECRET = "s".repeat(64);
 const { createConfig } = await import("../src/config.js");
 const { createApp } = await import("../src/app.js");
-const { claudeText } = await import("../src/services/recording.js");
+const { awaitCapture, claudeText } = await import("../src/services/recording.js");
 const { stageMailer } = await import("../src/services/stage-accounts.js");
 
 async function fixture(t, options = {}, mailer) {
@@ -393,6 +393,22 @@ test("demo activation and grants are disabled outside loopback development", asy
 		assert.equal((await post("account/demo")).status, 404);
 		assert.equal((await post("create")).status, 402);
 	}
+});
+
+test("cold recording startup waits for active status and stops polling after failure or timeout", async() => {
+	const info = { egressId: "test", status: EgressStatus.EGRESS_STARTING };
+	let elapsed = 0;
+	const advance = (ms) => {
+		elapsed += ms;
+	};
+	const client = { listEgress: () => [ elapsed < 16500 ? info : { status: EgressStatus.EGRESS_ACTIVE } ] };
+	assert.equal(await awaitCapture(client, info, advance), info.egressId);
+	assert.equal(elapsed, 16500);
+	await assert.rejects(awaitCapture(client, { ...info, status: EgressStatus.EGRESS_FAILED }, advance));
+	assert.equal(elapsed, 16500);
+	elapsed = 0;
+	await assert.rejects(awaitCapture({ listEgress: () => [] }, info, advance));
+	assert.equal(elapsed, 45000);
 });
 
 test("the public pilot activates one verified trial, never a paid plan or demo", async(t) => {
