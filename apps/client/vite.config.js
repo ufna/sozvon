@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 // https://vite.dev/config/
 
 export default defineConfig({
+	build: { rolldownOptions: { input: [ "index.html", "recorder.html" ] } },
 	server: {
 		host: "127.0.0.1",
 		port: 4000,
@@ -46,6 +47,7 @@ export default defineConfig({
 		"process.env.SERVER_WS_URL": JSON.stringify(process.env.SERVER_WS_URL || ""),
 		"process.env.DEV_MODE": JSON.stringify(process.env.DEV_MODE || ""),
 		"process.env.ICE_SERVERS": JSON.stringify(process.env.ICE_SERVERS || ""),
+		"process.env.STAGE_ENABLED": JSON.stringify(process.env.STAGE_ENABLED || ""),
 		"process.env.VERSION": JSON.stringify(process.env.VERSION || ""),
 	},
 });

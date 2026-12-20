@@ -13,12 +13,25 @@ export function birdColor(user, mine) {
 	return FEATHERS[1 + seed % 3];
 }
 
+// Keep the chosen HEX for the picker and tile tint. Lift only the displayed
+// fill if the silhouette would disappear into a dark tile.
+function luminance(rgb) {
+	const [ r, g, b ] = rgb.map((value) => {
+		const c = value / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 export function birdStyle(color) {
-	const [ r, g, b ] = color.slice(1).match(/../g).map((pair) => parseInt(pair, 16));
-	const dark = r * 0.213 + g * 0.715 + b * 0.072 < 115;
-	return {
-		"--bird": color,
-		"--signal": dark ? "color-mix(in srgb, var(--bird) 38%, white)" : color,
-		"--outline": dark ? "drop-shadow(0 0 1px #fff)" : "none",
-	};
+	const rgb = color.slice(1).match(/../g).map((pair) => parseInt(pair, 16));
+	const light = luminance(rgb);
+	const background = luminance(rgb.map((v, i) => v * 0.07 + [ 20, 24, 28 ][i] * 0.93));
+	function contrast(ratio) {
+		const target = (background + 0.05) * ratio - 0.05;
+		if (light >= target) return color;
+		const lift = Math.ceil(100 * (target - light) / (1 - light));
+		return "color-mix(in srgb-linear, var(--bird), white " + lift + "%)";
+	}
+	return { "--bird": color, "--bird-fill": contrast(3), "--signal": contrast(4.5) };
 }

@@ -19,6 +19,14 @@ const glyphs = {
 };
 
 const paths = {
+	account: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 7 0 0 1 16 0" /></>,
+	back: <path d="M20 12H4m7-7-7 7 7 7" />,
+	shuffle: <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2.5 0 3.5-2 5-4m4-5c1.5-2 2.5-3 5-3h2m-3-3 3 3-3 3" />,
+	search: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></>,
+	history: <><path d="M3 11a9 9 0 1 1 2.2 7M3 5v6h6" /><path d="M12 7v5l3 2" /></>,
+	record: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.4" fill="currentColor" stroke="none" /></>,
+	stop: <rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none" />,
+	recordings: <><rect x="3" y="6" width="18" height="15" rx="3" /><path d="M6 3h12M10 10l5 3.5-5 3.5z" /></>,
 	chevronDown: <path d="m6 9 6 6 6-6" />,
 	edit: <><path d="m16 3 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 7Z" /></>,
 	arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,

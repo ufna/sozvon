@@ -17,6 +17,7 @@
     "jsonwebtoken": "^9.0.3",
     "livekit-server-sdk": "^2.19.2",
     "morgan": "^1.12.1",
+    "nodemailer": "^10.6.8",
     "ws": "^8.22.0"
   },
   "devDependencies": {

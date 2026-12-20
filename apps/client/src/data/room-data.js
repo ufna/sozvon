@@ -9,6 +9,7 @@ export class RoomData extends BaseData {
 			error: { type: String, default: null },
 			myIdentity: { type: String, default: null },
 
+			audioBlocked: { type: Boolean, default: false },
 			entered: { type: Boolean, default: false },
 			maximized: { type: [ String ], default: [] },
 

@@ -94,3 +94,5 @@ source directories, tests or dependency files. Inspect image contents as well as
 text before publishing assets. Keep production configuration in private ops.
 
 See [CONTRIBUTING](../CONTRIBUTING.md) and [security reporting](../SECURITY.md).
+
+The [managed meeting pilot](sozvon-pro.md) has a separate local launcher, recording setup and test guide.

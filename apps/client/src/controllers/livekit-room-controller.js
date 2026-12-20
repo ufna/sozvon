@@ -134,24 +134,102 @@ export class LiveKitRoomController extends BaseRoomController {
 	reconnectTimer = null;
 	scanInterval = null;
 
+	canShare(type) {
+		return this.stageRole !== "viewer" && (this.stageRole !== "voice" || type === "microphone");
+	}
+
+	releaseTrack(type) {
+		const track = this[type + "Track"];
+		if (!track) return;
+		this[type + "Track"] = null;
+		track.mediaStreamTrack.onended = null;
+		track.stop();
+		this.room?.localParticipant.unpublishTrack(track).catch(() => {});
+		runInAction(() => {
+			if (root.room) root.room[type] = false;
+		});
+	}
+
+	changeRole(role) {
+		this.stageRole = role;
+		for (const type of [ "microphone", "camera", "screencast" ]) {
+			if (!this.canShare(type)) this.releaseTrack(type);
+		}
+	}
+
+	async publishAllowed(type, track, options) {
+		const room = this.room;
+		try {
+			if (room && !this.stopped && this.canShare(type)) {
+				await room.localParticipant.publishTrack(track, options);
+				if (!this.stopped && this.room === room && this.canShare(type)) return true;
+				await room.localParticipant.unpublishTrack(track);
+			}
+		} catch (error) {
+			track.stop();
+			if (!this.stageRequest) throw error;
+			return false;
+		}
+		track.stop();
+		return false;
+	}
+
+	async connectRoom(roomId, token) {
+		const room = this.createRoom(roomId);
+		this.room = room;
+		try {
+			await room.connect(token.socket, token.token);
+			if (this.stageRequest && !this.stopped) {
+				const stage = await this.stageRequest("activate");
+				this.stageRole = stage.role;
+				await room.startAudio();
+				if (!this.stopped) runInAction(() => {
+					root.room.entered = true;
+					root.room.audioBlocked = !room.canPlaybackAudio;
+				});
+			}
+			if (this.stopped) {
+				room.disconnect();
+				return false;
+			}
+			return true;
+		} catch (error) {
+			room.removeAllListeners();
+			room.disconnect();
+			if (this.room === room) this.room = null;
+			throw error;
+		}
+	}
+
 	async start(roomId) {
 		this.stopped = false;
 
-		const token = await this.fetchToken(roomId);
-		if (!isValid(token)) return;
+		let token;
+		try {
+			token = await this.fetchToken(roomId);
+		} catch {
+			if (!this.stopped) this.reconnectTimer = setTimeout(() => this.start(roomId), RECONNECT_DELAY);
+			return;
+		}
+		if (!isValid(token) || this.stopped) return;
 
 		await this.initRoom(roomId, token.identity);
 
 		try {
-			const room = this.createRoom(roomId);
-			await room.connect(token.socket, token.token);
-
-			this.room = room;
-
+			if (!await this.connectRoom(roomId, token)) return;
 			this.sendName(root.settings.displayName || generateRoboName(token.identity));
 			this.scanTracks();
 			this.scanInterval = setInterval(() => this.scanTracks(), 1000);
+
+			// A choice made in the lobby is consumed once, after server-side activation.
+			const choice = this.initialDevices;
+			if (choice) {
+				this.initialDevices = null;
+				if (choice.microphone) await this.publishMicrophone().catch(() => {});
+				if (choice.camera && !this.stopped) await this.publishCamera().catch(() => {});
+			}
 		} catch (err) {
+			if (this.stopped) return;
 			console.error("Start: connection failed", err);
 			runInAction(() => {
 				root.room.error = t("toast.connection_failed");
@@ -176,7 +254,7 @@ export class LiveKitRoomController extends BaseRoomController {
 	// --- Media: Microphone ---
 
 	async publishMicrophone() {
-		if (this.actionInProgress) return;
+		if (!this.canShare("microphone") || this.actionInProgress) return;
 		this.actionInProgress = true;
 
 		try {
@@ -197,7 +275,7 @@ export class LiveKitRoomController extends BaseRoomController {
 
 			const track = new LocalAudioTrack(stream.getAudioTracks()[0]);
 
-			await this.room.localParticipant.publishTrack(track, { source: Track.Source.Microphone, ...preset.publish });
+			if (!await this.publishAllowed("microphone", track, { source: Track.Source.Microphone, ...preset.publish })) return;
 
 			this.microphoneTrack = track;
 
@@ -238,7 +316,7 @@ export class LiveKitRoomController extends BaseRoomController {
 	// --- Media: Camera ---
 
 	async publishCamera() {
-		if (this.actionInProgress) return;
+		if (!this.canShare("camera") || this.actionInProgress) return;
 		this.actionInProgress = true;
 
 		try {
@@ -255,7 +333,7 @@ export class LiveKitRoomController extends BaseRoomController {
 			const stream = await navigator.mediaDevices.getUserMedia({ video: cameraConstraints });
 			const track = new LocalVideoTrack(stream.getVideoTracks()[0]);
 
-			await this.room.localParticipant.publishTrack(track, { source: Track.Source.Camera, ...cameraPreset.publish });
+			if (!await this.publishAllowed("camera", track, { source: Track.Source.Camera, ...cameraPreset.publish })) return;
 
 			this.cameraTrack = track;
 
@@ -311,7 +389,7 @@ export class LiveKitRoomController extends BaseRoomController {
 	// --- Media: Screencast ---
 
 	async publishScreencast() {
-		if (this.actionInProgress) return;
+		if (!this.canShare("screencast") || this.actionInProgress) return;
 		this.actionInProgress = true;
 
 		try {
@@ -322,7 +400,7 @@ export class LiveKitRoomController extends BaseRoomController {
 			const screencastPreset = SCREENCAST_PRESETS[root.settings.screencastQuality] || SCREENCAST_PRESETS[1];
 			const display = await navigator.mediaDevices.getDisplayMedia({ video: screencastPreset.capture });
 			const track = new LocalVideoTrack(display.getVideoTracks()[0]);
-			await this.room.localParticipant.publishTrack(track, { source: Track.Source.ScreenShare, ...screencastPreset.publish });
+			if (!await this.publishAllowed("screencast", track, { source: Track.Source.ScreenShare, ...screencastPreset.publish })) return;
 
 			track.mediaStreamTrack.onended = () => {
 				this.unpublishScreencast();
@@ -389,6 +467,7 @@ export class LiveKitRoomController extends BaseRoomController {
 	// --- Internal ---
 
 	async fetchToken(roomId) {
+		if (this.stageRequest) return this.stageRequest("token");
 		const identity = this.getOrCreateIdentity();
 
 		const payload = await jsonFetch(appConfig.serverUrl + "room/token/livekit/" + roomId, { identity });
@@ -411,6 +490,14 @@ export class LiveKitRoomController extends BaseRoomController {
 			});
 		});
 
+		room.on("trackMuted", (publication, participant) => {
+			if (this.stageRequest && participant.isLocal && publication.source === Track.Source.Microphone) this.releaseTrack("microphone");
+		});
+		room.on("audioPlaybackChanged", (playing) => {
+			if (this.stageRequest && root.room) runInAction(() => {
+				root.room.audioBlocked = !playing;
+			});
+		});
 		room.on("disconnected", () => {
 			if (!this.stopped) {
 				console.log("Disconnected: scheduling reconnect...");
@@ -421,7 +508,7 @@ export class LiveKitRoomController extends BaseRoomController {
 		room.on("dataReceived", (payload, participant) => {
 			try {
 				const msg = JSON.parse(new TextDecoder().decode(payload));
-				if (msg.type === "chat") {
+				if (msg.type === "chat" && typeof msg.text === "string" && msg.text.length <= 16000) {
 					runInAction(() => {
 						root.room.messages.push({ identity: participant.identity, text: msg.text, timestamp: Date.now() });
 						root.room.messagesTrigger += 1;
@@ -451,12 +538,12 @@ export class LiveKitRoomController extends BaseRoomController {
 		room.on("participantConnected", (participant) => {
 			this.scanTracks();
 			this.updateIncomingVideo({ participant });
-			this.onParticipantConnected();
+			if (!this.stageRequest || this.stageSpeakers?.has(participant.identity)) this.onParticipantConnected();
 			this.sendName(root.settings.displayName || generateRoboName(root.room?.myIdentity));
 		});
-		room.on("participantDisconnected", () => {
+		room.on("participantDisconnected", (participant) => {
 			this.scanTracks();
-			this.onParticipantDisconnected();
+			if (!this.stageRequest || this.stageSpeakers?.has(participant.identity)) this.onParticipantDisconnected();
 		});
 
 		return room;
@@ -500,15 +587,9 @@ export class LiveKitRoomController extends BaseRoomController {
 			});
 			this.actionInProgress = false;
 
-			const newRoom = this.createRoom(roomId);
-			await newRoom.connect(token.socket, token.token);
-
-			if (this.stopped) {
-				newRoom.disconnect();
-				return;
-			}
-
-			this.room = newRoom;
+			if (!await this.connectRoom(roomId, token)) return;
+			this.scanTracks();
+			if (!this.scanInterval) this.scanInterval = setInterval(() => this.scanTracks(), 1000);
 
 			runInAction(() => {
 				root.room.error = null;
@@ -521,6 +602,7 @@ export class LiveKitRoomController extends BaseRoomController {
 			if (wasMicrophone) await this.publishMicrophone();
 			if (wasCamera) await this.publishCamera();
 		} catch (err) {
+			if (this.stopped) return;
 			console.error("Reconnect: failed", err);
 			runInAction(() => {
 				root.room.error = t("toast.connection_failed");

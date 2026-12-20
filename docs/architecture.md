@@ -26,7 +26,7 @@ request and rate limits. WebSocket signaling validates P2P JWTs, applies an
 authentication deadline and bounds payloads, connections and room sizes.
 `/healthz` checks the process; `/readyz` checks the SFU connection.
 
-The current API has no accounts, room owners, passwords, waiting-room approval
+The anonymous room API has no accounts, room owners, passwords, waiting-room approval
 or persistent access-control list. A room link provides access. Do not treat a
 UUID URL as identity verification.
 
@@ -55,3 +55,18 @@ its profile and command list. `SITE_URL` chooses the instance used by all locale
 
 The product source is separate from production infrastructure. Runtime secrets,
 DNS, certificates, backup/restore and rollout belong in private ops.
+
+## Optional managed meetings
+
+The [Pro pilot](sozvon-pro.md) has its own API under `/room/stage` and invitation
+path `/stage/<uuid>`. Only the pilot API can mint a token for the prefixed
+LiveKit room. The invitation confers audience access. Creating a Pro meeting requires
+a verified email session and an active organizer plan. The API checks the
+owner’s plan when a host starts an event, starts a recording or requests
+AI processing. The public trial is activated once per verified email. Pro and Studio are available by email inquiry. The demo checkout is restricted to local development. Legacy
+anonymous pilot meetings retain their original device credential for the archive.
+Each guest receives a distinct credential on admission.
+SQLite stores credential digests, roles and meeting state. After connecting,
+each client activates its server-defined media permissions. A live role change
+updates the participant in LiveKit. Neither client controls nor chat messages
+authorize an action. This pilot does not alter anonymous UUID rooms or P2P.

@@ -1,0 +1,147 @@
+// Recording lifetimes are independent of the stage. Keep the large transcript
+// out of presence updates and let a new take start while an earlier one finishes.
+export function stageRecordings(db, recorder, billing, publicTrial) {
+	db.exec(`CREATE TABLE IF NOT EXISTS recordings (
+		id TEXT PRIMARY KEY, event TEXT NOT NULL, state TEXT NOT NULL,
+		published INTEGER DEFAULT 0, body TEXT NOT NULL, notes TEXT);
+		CREATE INDEX IF NOT EXISTS recording_event ON recordings(event, state);
+		CREATE UNIQUE INDEX IF NOT EXISTS one_active ON recordings(event) WHERE state='recording';
+		CREATE TABLE IF NOT EXISTS recording_answers (
+			clip TEXT REFERENCES recordings(id) ON DELETE CASCADE,
+			prompt TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY(clip,prompt));`);
+
+	function insert(event, clip, state, published = false, notes = null) {
+		db.prepare("INSERT INTO recordings VALUES(?,?,?,?,?,?)")
+			.run(clip.id, event, state, Number(published), JSON.stringify(clip), JSON.stringify(notes));
+	}
+
+	// Preserve recordings made before the pilot supported multiple takes.
+	for (const { body } of db.prepare("SELECT body FROM events WHERE json_type(body,'$.published') IS NOT NULL").all()) {
+		const { capture, audio, video, ai, published, files, notes, processing, ...room } = JSON.parse(body);
+		db.exec("BEGIN");
+		try {
+			if (capture && processing !== "deleted") {
+				insert(room.id, { id: room.id, capture, audio, video, ai, files, started: room.started }, processing || "recording", published, notes);
+			}
+			db.prepare("UPDATE events SET body=? WHERE id=?").run(JSON.stringify(room), room.id);
+			db.exec("COMMIT");
+		} catch (error) {
+			db.exec("ROLLBACK");
+			throw error;
+		}
+	}
+
+	const active = (event) => {
+		const row = db.prepare("SELECT body FROM recordings WHERE event=? AND state='recording'").get(event);
+		return row && JSON.parse(row.body);
+	};
+	function status(event, owner) {
+		const clip = active(event);
+		const available = db.prepare("SELECT 1 FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) LIMIT 1").get(event, Number(owner));
+		return { hasRecordings: !!available, recording: clip && { id: clip.id, started: clip.started, audio: clip.audio, video: clip.video, ai: clip.ai, localSpeech: clip.localSpeech } };
+	}
+	function list(event, owner) {
+		return db.prepare("SELECT state, published, body FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) ORDER BY rowid DESC")
+			.all(event, Number(owner)).map(({ state, published, body }) => {
+				const { capture, aiLimit, ...clip } = JSON.parse(body);
+				return { ...clip, processing: state, published: !!published };
+			});
+	}
+	function get(event, id, owner) {
+		if (typeof id !== "string") return null;
+		const row = db.prepare("SELECT * FROM recordings WHERE event=? AND id=? AND state!='recording' AND (published=1 OR ?)").get(event, id, Number(owner));
+		if (!row) return null;
+		const { capture, aiLimit, ...clip } = JSON.parse(row.body);
+		return { ...clip, notes: JSON.parse(row.notes), processing: row.state, published: !!row.published };
+	}
+	function publish(id, value) {
+		db.prepare("UPDATE recordings SET published=? WHERE id=?").run(Number(value), id);
+	}
+	async function erase(id) {
+		await recorder.erase(id);
+		db.prepare("DELETE FROM recordings WHERE id=?").run(id);
+	}
+
+	// Answers belong to the organizer. Never attach them to a published clip.
+	const pendingAnswers = new Map();
+	async function ask(event, clip, fingerprint, question) {
+		const saved = db.prepare("SELECT answer FROM recording_answers WHERE clip=? AND prompt=?").get(clip.id, fingerprint);
+		if (saved) return saved.answer;
+		const key = clip.id + "/" + fingerprint;
+		if (pendingAnswers.has(key)) return pendingAnswers.get(key);
+		const task = billing.ask(event, async() => {
+			const answer = await recorder.ask(clip.notes.transcript, question);
+			const result = db.prepare("INSERT INTO recording_answers SELECT id,?,? FROM recordings WHERE id=? AND event=?")
+				.run(fingerprint, answer, clip.id, event);
+			if (!result.changes) throw Object.assign(new Error("Recording deleted"), { status: 404 });
+			return answer;
+		});
+		pendingAnswers.set(key, task);
+		try {
+			return await task;
+		} finally {
+			pendingAnswers.delete(key);
+		}
+	}
+
+	async function process(clip) {
+		let used = 0;
+		try {
+			const { processing, files, notes } = await recorder.finish(clip);
+			if (clip.ai && processing === "ready") used = Math.min(clip.aiLimit || 240, notes?.minutes || 1);
+			db.prepare("UPDATE recordings SET state=?, body=?, notes=? WHERE id=?")
+				.run(processing, JSON.stringify({ ...clip, files }), JSON.stringify(notes || null), clip.id);
+		} catch {
+			db.prepare("UPDATE recordings SET state='failed' WHERE id=?").run(clip.id);
+		} finally {
+			if (clip.ai) billing.settle(clip.id, used);
+		}
+	}
+	// A crash can happen between reserving minutes and persisting the take.
+	db.exec(`UPDATE subscriptions SET reserved=NULL WHERE reserved IS NOT NULL AND reserved NOT IN
+		(SELECT id FROM recordings WHERE state IN ('recording','pending'))`);
+	for (const { body } of db.prepare("SELECT body FROM recordings WHERE state='pending'").all()) process(JSON.parse(body));
+
+	let starting = false;
+	async function start(event, name, formats) {
+		const clip = { ...formats };
+		if (publicTrial && (starting || db.prepare("SELECT 1 FROM recordings WHERE state='recording' LIMIT 1").get())) {
+			throw Object.assign(new Error("Recorder busy"), { status: 409 });
+		}
+		if (clip.ai) clip.aiLimit = billing.reserve(event, clip.id);
+		starting = true;
+		try {
+			clip.capture = await recorder.start(clip, name);
+			clip.started = Date.now();
+			insert(event, clip, "recording");
+		} catch (error) {
+			if (clip.ai) billing.settle(clip.id, 0);
+			if (clip.capture) await recorder.stop(clip.capture);
+			throw error;
+		} finally {
+			starting = false;
+		}
+	}
+	async function stop(clip, alreadyStopped = false) {
+		if (!alreadyStopped) await recorder.stop(clip.capture);
+		clip.stopped = Date.now();
+		db.prepare("UPDATE recordings SET state='pending', body=? WHERE id=?").run(JSON.stringify(clip), clip.id);
+		process(clip);
+	}
+	function monitor(serial) {
+		// Egress may reach its own limit or the last person may leave. Neither
+		// condition closes the event. Never stop a subsequent recording by mistake.
+		setInterval(() => {
+			for (const { event, id } of db.prepare("SELECT event,id FROM recordings WHERE state='recording'").all()) {
+				serial(event, async() => {
+					const clip = active(event);
+					if (clip?.id !== id) return;
+					if (await recorder.ended(clip.capture)) await stop(clip, true);
+					else if (publicTrial && Date.now() >= clip.started + 30 * 60000) await stop(clip);
+					else if (clip.aiLimit && !clip.audio && !clip.video && Date.now() >= clip.started + clip.aiLimit * 60000) await stop(clip);
+				}).catch(() => console.warn("Could not check recording status"));
+			}
+		}, 15000).unref();
+	}
+	return { active, status, list, get, publish, erase, ask, start, stop, monitor };
+}

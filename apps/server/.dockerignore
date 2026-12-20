@@ -10,3 +10,5 @@ README.md
 test/
 tests/
 .git
+
+stage.sqlite*

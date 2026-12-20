@@ -104,7 +104,7 @@ jobs:
           publish api apps/server Dockerfile
           publish client apps/client Dockerfile \
             --build-arg "SERVER_URL=$SERVER_URL" --build-arg "SERVER_WS_URL=$SERVER_WS_URL" \
-            --build-arg DEV_MODE=false --build-arg "VERSION=$VERSION"
+            --build-arg DEV_MODE=false --build-arg STAGE_ENABLED=true --build-arg "VERSION=$VERSION"
           publish bot apps/bot Dockerfile
           if [[ "$DEPLOY_SFU" == true ]]; then publish sfu apps/server Dockerfile.livekit; fi
   deploy:

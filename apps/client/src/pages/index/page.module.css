@@ -43,7 +43,7 @@
 	font-weight: 600;
 	font-size: 16px;
 	letter-spacing: -.015em;
-	transition: background .18s, box-shadow .18s, transform .12s;
+	transition: background .18s, box-shadow .18s;
 }
 .create_button:hover {
 	background: var(--button-hover); box-shadow: inset 0 1px 0 #ffffff0d, 0 10px 28px #0004;
@@ -364,11 +364,11 @@
 .conference_user_container_minimized .conference_user_name_editable { min-height: 24px; }
 
 .conference_user_name_pencil {
-	display: inline-flex; flex-shrink: 0; color: var(--accent); opacity: .8;
+	display: inline-flex; flex-shrink: 0; color: var(--signal); opacity: .86;
 }
 
-.conference_user_name_editable:hover .conference_user_name_pencil {
-	opacity: 0.6;
+.conference_user_name_editable:is(:hover, :focus-visible) .conference_user_name_pencil {
+	opacity: 1;
 }
 
 .conference_user_name_input {
@@ -575,7 +575,7 @@
 }
 
 .conference_button[data-tooltip][data-shortcut]::after {
-	content: attr(data-tooltip) " · " attr(data-shortcut);
+	content: attr(data-tooltip) "  " attr(data-shortcut);
 }
 
 .conference_button[data-tooltip]:hover::after {
@@ -1259,7 +1259,6 @@
  .conference_chat { position: absolute; inset: 8px 8px calc(var(--toolbar-height) + 8px); width: auto; margin: 0; z-index: 60; background: var(--surface); }
  .conference_user { border-radius: 12px; inset: 4px; }
  .conference_user_name { font-size: 11px; inset-inline-start: 9px; bottom: 9px; padding: 5px 7px; gap: 6px; max-width: calc(100% - 18px); }
- .conference_user_name_pencil { display: inline-flex; }
 
  .conference_enter { gap: 20px; padding: 20px; justify-content: safe center; }
  .conference_user_entrance_buttons { gap: 20px 8px; padding: 0; flex-wrap: wrap; justify-content: center; }
@@ -1280,7 +1279,7 @@
 .home_identity :global(.brand-name) { font-size: 34px; }
 .home_identity :global(.brand-symbol) { width: 38px; height: 38px; }
 .create_button:disabled { cursor: wait; }
-.create_button:active { transform: translateY(1px); box-shadow: inset 0 1px 4px #0004, 0 3px 10px #0002; }
+.create_button:active { box-shadow: inset 0 1px 4px #0004, 0 3px 10px #0002; }
 .conference_media_group { display: flex; align-items: center; background: var(--button-face); border: 1px solid var(--button-border); border-radius: 999px; box-shadow: var(--button-shadow); }
 .conference_media_group > .conference_button { width: 58px; border: none; box-shadow: none; background: transparent; border-radius: 999px 0 0 999px; }
 .conference_media_group > .conference_button:last-child:not(:first-child) { border-radius: 0 999px 999px 0; }
@@ -1304,6 +1303,7 @@
 }
 
 
+.preview_error { width: min(90%, 320px); color: var(--text); text-align: center; text-wrap: balance; font-size: 15px; line-height: 1.4; }
 .conference_lobby { width: min(520px, 100%); display: flex; flex-direction: column; gap: 20px; flex-shrink: 0; }
 .conference_user_container_entrance .conference_user { inset: 0; }
 .conference_user_entrance_buttons > .conference_button { flex: 0 0 48px; }
@@ -1345,6 +1345,8 @@
 	.conference_entrance_camera { display: flex; }
 	.conference_entrance_camera > .conference_button { flex: 1 1 48px; min-width: 0; }
 	.conference_user_entrance_buttons .conference_entrance_button { order: 1; flex: 1 0 100%; height: 48px; }
+	.conference_user_entrance_buttons[data-viewer=true] .conference_entrance_button { order: 0; flex: 1; }
+	.conference_user_entrance_buttons[data-viewer=true] > .conference_button_red { flex: 0 0 48px; border-radius: 50%; }
 	.conference_user_name_editable { min-height: 24px; }
 	.conference_user_controls { top: 6px; inset-inline-end: 6px; gap: 4px; opacity: 1; }
 	.conference_user_control_button { width: 36px; height: 36px; border-radius: 50%; font-size: 14px; }
@@ -1362,7 +1364,7 @@
 .home_header .icon_button:hover { color: var(--text); background: var(--surface); }
 .create_button, .return_button { height: 52px; border: 0; box-shadow: none; padding-inline: 16px; }
 .create_button { background: var(--accent); color: var(--on-accent); font-weight: 660; }
-.create_button:hover { background: var(--accent-hover); transform: translateY(-2px); }
+.create_button:hover { background: var(--accent-hover); }
 .return_button { background: transparent; }
 .p2p_row { height: 34px; margin: 0; }
 .main_p2p_switch { width: 30px; height: 18px; border: none; }
@@ -1390,11 +1392,9 @@
 .conference_container_theater :is(.toolbar_brand, .toolbar_actions) { display: none; }
 .conference_user { background: color-mix(in srgb, var(--bird) 7%, #14181c); border-radius: 20px; border-color: transparent; box-shadow: none; }
 .conference_user_speaking { border-color: var(--signal) !important; box-shadow: inset 0 0 0 .5px var(--signal); }
-.conference_user_avatar :global(.songbird) { height: auto; width: min(40%, 168px); max-height: 57%; filter: var(--outline,none); }
+.conference_user_avatar :global(.songbird) { height: auto; width: min(40%, 168px); max-height: 57%; filter: none; }
 .conference_user_avatar :global(.songbird)>path { display: none; }
 .conference_user_name:not(.conference_user_name_video) { background: transparent; }
-.conference_user_name_pencil { color: var(--signal); opacity: 0; }
-.conference_user:hover .conference_user_name_pencil { opacity: .8; }
 .conference_user_controls { opacity: 0; }
 .conference_user_control_button { border-radius: 50%; background: #090c12b8; border-color: transparent; }
 .conference_user_control_button:hover { background: #454b52; }
@@ -1430,7 +1430,6 @@
 .duet .voice[data-active=false] :global(.duet-wave) i { animation: none; height: 9%; opacity: .33; }
 @media (max-width: 640px), (hover:none) {
 	.conference_user_controls { opacity: 1; }
-	.conference_user_name_pencil { opacity: .75; }
 }
 @media (max-width: 640px) {
 	.conference_body { padding-top: 54px; }
@@ -1446,3 +1445,7 @@
 	.conference_user_container_default .conference_user_control_button { height: 32px; width: 32px; }
 	.conference_user_container_default .conference_user_controls { gap: 3px; }
 }
+
+.managed .conference_body { padding-top: 0; }
+.managed .toolbar_controls [hidden] { display: none; }
+.managed button.copy_toast { pointer-events: auto; }

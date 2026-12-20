@@ -25,6 +25,7 @@ import { generateRoboName } from "@/utils/user-generator.js";
 import { cn, isEmpty, isValid } from "@/utils/utils.js";
 
 import styles from "./page.module.css";
+import { StageHome, StagePage } from "./stage.jsx";
 
 let controller = null;
 const DesignReview = lazy(() => import("./design-review.jsx"));
@@ -56,7 +57,7 @@ const USER_CHANNEL = {
 	screencast: "screencast",
 };
 
-function ConferenceDefaultLayout({ users, onEnterTheater, preview = false }) {
+function ConferenceDefaultLayout({ users, onEnterTheater, preview = false, panelWidth }) {
 	const array = [];
 	users.filter((user) => user.connected).forEach((user) => {
 		if (!user.screencast) {
@@ -72,6 +73,7 @@ function ConferenceDefaultLayout({ users, onEnterTheater, preview = false }) {
 	});
 
 	const hasVideo = useData(() => users.some((user) => user.connected && (user.camera || user.screencast)), [ users ]);
+	// Measure panel changes before paint. Waiting for ResizeObserver alone shows the old tiles for a frame.
 	const [ layout, setLayout ] = useState(null);
 	const ref = useRef(null);
 
@@ -90,7 +92,7 @@ function ConferenceDefaultLayout({ users, onEnterTheater, preview = false }) {
 		const observer = new ResizeObserver(update);
 		observer.observe(el);
 		return () => observer.disconnect();
-	}, [ array.length, hasVideo ]);
+	}, [ array.length, hasVideo, panelWidth ]);
 
 	const pair = array.length === 2 && !hasVideo;
 	const speaker = useData(() => users.find((user) => user.connected && user.speaking && user.microphone), [ users ]);
@@ -255,17 +257,20 @@ function EditableName({ name, onSave }) {
 	</span>;
 }
 
-function ConferenceUserEntrance({ data, preview = false }) {
+function ConferenceUserEntrance({ data, preview = false, lobby, children }) {
+	const devices = lobby?.controller ?? controller;
 
 	const color = useData(() => birdColor(data, root.settings.avatarColor), [ data ]);
 	const displayName = useData(() => root.settings.displayName);
 	const name = displayName || data.name || generateRoboName(data.identity);
 	const [ mediaInProgress, setMediaInProgress ] = useState(false);
+	const [ previewError, setPreviewError ] = useState(false);
 
 	const videoRef = useRef(null);
 
-	const previewCamera = useData(() => data.previewCamera, [ data ]);
-	const canSwapCamera = useData(() => root.room?.canSwapCamera);
+	const previewCamera = useData(() => data.previewCamera, [ data ]) && (!lobby || lobby.hasCamera);
+	const roomSwap = useData(() => root.room?.canSwapCamera);
+	const canSwapCamera = lobby ? lobby.canSwapCamera : roomSwap;
 	const mirrorCamera = useData(() => root.settings.mirrorCamera);
 	const cameraDeviceId = useData(() => root.cameraDeviceId);
 	const backgroundBlur = useData(() => root.settings.backgroundBlur);
@@ -301,10 +306,17 @@ function ConferenceUserEntrance({ data, preview = false }) {
 			}
 
 			localTrack.attach(videoRef.current);
+			setPreviewError(false);
 			setMediaInProgress(true);
 		}
 
-		startPreview();
+		startPreview().catch(() => {
+			if (cancelled) return;
+			setPreviewError(true);
+			runInAction(() => {
+				data.previewCamera = false;
+			});
+		});
 
 		return () => {
 			cancelled = true;
@@ -322,7 +334,7 @@ function ConferenceUserEntrance({ data, preview = false }) {
 	}, [ previewCamera, cameraDeviceId, backgroundBlur, preview ]);
 
 	async function onSwapCamera() {
-		await controller?.swapCamera();
+		await devices?.swapCamera();
 		runInAction(() => {
 			data.previewCamera = false;
 		});
@@ -331,21 +343,22 @@ function ConferenceUserEntrance({ data, preview = false }) {
 		}), 100);
 	}
 
-	return <div className={styles.conference_lobby}>
+	return <div className={styles.conference_lobby} inert={lobby?.busy}>
+		{lobby?.heading}
 		<div className={cn(styles.conference_user_container, styles.conference_user_container_entrance)}>
 			<div className={styles.conference_user} style={birdStyle(color)} role="group" aria-label={t("conference.preview")}>
 				<div className={styles.conference_user_video_container}>
-					<video style={mirrorCamera && mediaInProgress ? { transform: "scaleX(-1)" } : null} autoPlay={true} playsInline={true} ref={videoRef} />
+					<video muted style={mirrorCamera && mediaInProgress ? { transform: "scaleX(-1)" } : null} autoPlay={true} playsInline={true} ref={videoRef} />
 				</div>
 				<div className={cn(styles.conference_user_avatar, mediaInProgress ? styles.conference_user_avatar_video : null)}>
-					<Bird />
+					{previewError ? <span role="alert" className={styles.preview_error}>{t("conference.camera_error")}</span> : <Bird />}
 				</div>
 				{!mediaInProgress && <BirdPicker color={color} onChange={(value) => {
 					runInAction(() => {
 						root.settings.avatarColor = value;
 						root.settings.save();
 					});
-					controller?.sendName(name);
+					devices?.sendName(name);
 				}} />}
 				<div className={cn(styles.conference_user_name, mediaInProgress ? styles.conference_user_name_video : null)}>
 					<EditableName name={name} onSave={(newName) => {
@@ -355,27 +368,30 @@ function ConferenceUserEntrance({ data, preview = false }) {
 							const user = root.room?.users?.find((u) => u.main);
 							if (user) user.name = newName;
 						});
-						controller?.sendName(newName);
+						devices?.sendName(newName);
 					}} />
 				</div>
 				{canSwapCamera && previewCamera && <button className={cn(styles.conference_user_control_button, styles.lobby_swap_camera)} aria-label={t("tooltip.swap_camera")} title={t("tooltip.swap_camera")} onClick={onSwapCamera}><Icon name="rotate" size="1em" /></button>}
 			</div>
 		</div>
-		<ConferenceUserEntranceButtons data={data} preview={preview} />
+		{children}
+		<ConferenceUserEntranceButtons data={data} preview={preview} lobby={lobby} />
 	</div>;
 }
 
-function ConferenceUserEntranceButtons({ data, preview = false }) {
+function ConferenceUserEntranceButtons({ data, preview = false, lobby }) {
 	const room = useData(() => root.room);
-	const hasCamera = useData(() => root.room?.hasCamera, [ room ]);
+	const roomCamera = useData(() => root.room?.hasCamera, [ room ]);
+	const hasCamera = lobby ? lobby.hasCamera : roomCamera;
+	const canSpeak = !lobby || lobby.canSpeak;
 
 	const [ microphone, setMicrophone ] = useState(false);
-	const [ camera, setCamera ] = useState(false);
+	const camera = useData(() => data.previewCamera, [ data ]);
 	const [ status, setStatus ] = useState(0);
 	const [ settingsOpen, setSettingsOpen ] = useState(false);
 
 	async function updateStatus() {
-		if (status === 0) {
+		if (!lobby && status === 0) {
 			if (isValid(controller?.room)) {
 				setStatus(1);
 				await controller.room.startAudio();
@@ -385,6 +401,10 @@ function ConferenceUserEntranceButtons({ data, preview = false }) {
 	}
 
 	function onEnter() {
+		if (lobby) {
+			lobby.join({ microphone: canSpeak && microphone, camera: hasCamera && camera });
+			return;
+		}
 		updateStatus().then(async() => {
 			runInAction(() => {
 				root.room.entered = true;
@@ -401,18 +421,19 @@ function ConferenceUserEntranceButtons({ data, preview = false }) {
 	}
 
 	function onToggleMicrophone() {
+		if (!canSpeak || lobby?.busy) return;
 		updateStatus().then(() => {
 			setMicrophone(!microphone);
 		});
 	}
 
 	function onToggleCamera() {
+		if (!hasCamera || lobby?.busy) return;
 		updateStatus().then(() => {
 			runInAction(() => {
 				data.previewCamera = !data.previewCamera;
 			});
 			document.dispatchEvent(new Event("applicationTogglePreviewVideo"));
-			setCamera(!camera);
 		});
 	}
 
@@ -438,19 +459,19 @@ function ConferenceUserEntranceButtons({ data, preview = false }) {
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, []);
 
-	return <div className={styles.conference_user_entrance_buttons} role="group" aria-label={t("conference.controls")}>
-		<button className={cn(styles.conference_button)} aria-pressed={!!microphone} onClick={onToggleMicrophone} aria-label={t("settings.microphone")} data-tooltip={t("settings.microphone")} data-shortcut="Space">
+	return <div className={styles.conference_user_entrance_buttons} data-viewer={!canSpeak} role="group" aria-label={t("conference.controls")}>
+		{canSpeak && <button className={cn(styles.conference_button)} aria-pressed={!!microphone} onClick={onToggleMicrophone} aria-label={t("settings.microphone")} data-tooltip={t("settings.microphone")} data-shortcut="Space">
 			<Icon name={microphone ? "mic" : "micOff"} size={22} />
-		</button>
+		</button>}
 		{ hasCamera ? <div className={styles.conference_entrance_camera}>
 			<button className={cn(styles.conference_button)} aria-pressed={!!camera} onClick={onToggleCamera} aria-label={t("settings.camera")} data-tooltip={t("settings.camera")} data-shortcut="V">
 				<Icon name={camera ? "video" : "videoOff"} size={22} />
 			</button>
 		</div> : null }
-		<button className={cn(styles.conference_button)} onClick={() => setSettingsOpen(!settingsOpen)} aria-label={t("settings.title")} data-tooltip={t("settings.title")}>
+		{canSpeak && <button className={cn(styles.conference_button)} onClick={() => setSettingsOpen(!settingsOpen)} aria-label={t("settings.title")} data-tooltip={t("settings.title")}>
 			<Icon name="settings" size={22} />
-		</button>
-		<button className={cn(styles.conference_entrance_button, styles.conference_button_green)} onClick={onEnter}>
+		</button>}
+		<button className={cn(styles.conference_entrance_button, styles.conference_button_green)} disabled={lobby?.disabled} onClick={onEnter}>
 			<Icon name="phone" size="1em" />
 			<div className={styles.conference_entrance_button_text}>
 				{t("conference.join")}
@@ -459,7 +480,7 @@ function ConferenceUserEntranceButtons({ data, preview = false }) {
 		<button className={cn(styles.conference_button, styles.conference_button_red)} onClick={() => location.href = homePath(preview)} aria-label={t("tooltip.leave")} data-tooltip={t("tooltip.leave")}>
 			<Icon name="phoneDown" size={23} />
 		</button>
-		{ settingsOpen ? <SettingsPopup controller={controller} onClose={() => setSettingsOpen(false)} /> : null }
+		{ settingsOpen && canSpeak ? <SettingsPopup controller={lobby?.controller ?? controller} onClose={() => setSettingsOpen(false)} /> : null }
 	</div>;
 }
 
@@ -630,7 +651,7 @@ function ConferenceUser({ data, mode = USER_MODE.default, channel = USER_CHANNEL
 		<div className={cn(styles.conference_user, speaking ? styles.conference_user_speaking : null, main ? styles.conference_user_main : null)}>
 			<div ref={audioContainerRef}></div>
 			<div className={styles.conference_user_video_container} ref={videoContainerRef}>
-				<video style={mirrorCamera && main && channel === USER_CHANNEL.personality && mediaInProgress ? { transform: "scaleX(-1)" } : null} autoPlay={true} playsInline={true} ref={videoRef} />
+				<video data-local-source={main && mediaInProgress ? mediaSourceInProgress : undefined} style={mirrorCamera && main && channel === USER_CHANNEL.personality && mediaInProgress ? { transform: "scaleX(-1)" } : null} autoPlay={true} playsInline={true} ref={videoRef} />
 			</div>
 			<div className={cn(styles.conference_user_avatar, mediaInProgress ? styles.conference_user_avatar_video : null)}>
 				<Bird singing={speaking && microphone} flip={!main} perched />
@@ -702,12 +723,7 @@ function Participant({ user }) {
 	</div>;
 }
 
-function ConferenceChat({ onClose, width, maxWidth, onResize }) {
-	const room = useData(() => root.room);
-	const trigger = useData(() => root.room?.messagesTrigger, [ room ]);
-	const messages = useData(() => root.room?.messages || [], [ room ]);
-	useData(() => root.room?.usersTrigger, [ room ]);
-	const myIdentity = useData(() => root.room?.myIdentity, [ room ]);
+function SidePanel({ width, maxWidth, onResize, children }) {
 	const resizeRef = useRef(null);
 	const [ resizing, setResizing ] = useState(false);
 	const direction = document.documentElement.dir === "rtl" ? -1 : 1;
@@ -741,6 +757,22 @@ function ConferenceChat({ onClose, width, maxWidth, onResize }) {
 		onResize(values[e.key], true);
 	}
 
+	return <div className={styles.conference_chat} data-no-driving-gesture>
+		<div className={styles.conference_chat_resize} data-resizing={resizing} role="separator" aria-orientation="vertical" aria-label={t("conference.resize_chat")} title={t("conference.resize_chat")} aria-valuemin={280} aria-valuemax={maxWidth} aria-valuenow={width} tabIndex={0} onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={() => {
+			resizeRef.current = null; setResizing(false); onResize(width, true);
+		}} onLostPointerCapture={() => {
+			resizeRef.current = null; setResizing(false);
+		}} onKeyDown={onResizeKey} onDoubleClick={() => onResize(320, true)} />
+		{children}
+	</div>;
+}
+
+function ConferenceChat({ onClose, width, maxWidth, onResize }) {
+	const room = useData(() => root.room);
+	const trigger = useData(() => root.room?.messagesTrigger, [ room ]);
+	const messages = useData(() => root.room?.messages || [], [ room ]);
+	useData(() => root.room?.usersTrigger, [ room ]);
+	const myIdentity = useData(() => root.room?.myIdentity, [ room ]);
 	const [ text, setText ] = useState("");
 	const scrollRef = useRef(null);
 	const messagesEndRef = useRef(null);
@@ -905,12 +937,7 @@ function ConferenceChat({ onClose, width, maxWidth, onResize }) {
 		}
 	}
 
-	return <div className={styles.conference_chat} data-no-driving-gesture>
-		<div className={styles.conference_chat_resize} data-resizing={resizing} role="separator" aria-orientation="vertical" aria-label={t("conference.resize_chat")} title={t("conference.resize_chat")} aria-valuemin={280} aria-valuemax={maxWidth} aria-valuenow={width} tabIndex={0} onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={() => {
-			resizeRef.current = null; setResizing(false); onResize(width, true);
-		}} onLostPointerCapture={() => {
-			resizeRef.current = null; setResizing(false);
-		}} onKeyDown={onResizeKey} onDoubleClick={() => onResize(320, true)} />
+	return <SidePanel width={width} maxWidth={maxWidth} onResize={onResize}>
 		<div className={styles.conference_chat_header}>
 			<Icon name="chat" /> {t("conference.chat")}<span className={styles.space} /><button className={styles.chat_close} onClick={onClose} aria-label={t("common.close")}><Icon name="close" /></button>
 		</div>
@@ -964,10 +991,10 @@ function ConferenceChat({ onClose, width, maxWidth, onResize }) {
 				<Icon name="arrow" size={20} />
 			</button>
 		</div>
-	</div>;
+	</SidePanel>;
 }
 
-export function Conference({ preview = false }) {
+export function Conference({ preview = false, stage = null }) {
 	useData(() => root.settings.language);
 	const room = useData(() => root.room);
 	const state = useData(() => root.room?.state, [ room ]);
@@ -976,8 +1003,11 @@ export function Conference({ preview = false }) {
 	const trigger = useData(() => root.room?.usersTrigger, [ room ]);
 	const users = useData(() => root.room?.users || [], [ room ]);
 
-	const hasCamera = useData(() => root.room?.hasCamera, [ room ]);
-	const hasScreencast = useData(() => root.room?.hasScreencast, [ room ]);
+	const canPresent = !stage || ![ "viewer", "voice" ].includes(stage.role);
+	const canSpeak = stage?.role !== "viewer";
+	const audioBlocked = useData(() => root.room?.audioBlocked, [ room ]);
+	const hasCamera = useData(() => root.room?.hasCamera, [ room ]) && canPresent;
+	const hasScreencast = useData(() => root.room?.hasScreencast, [ room ]) && canPresent;
 
 	const microphone = useData(() => root.room?.microphone, [ room ]);
 	const camera = useData(() => root.room?.camera, [ room ]);
@@ -991,7 +1021,15 @@ export function Conference({ preview = false }) {
 
 	const [ settingsOpen, setSettingsOpen ] = useState(false);
 	const [ theater, setTheater ] = useState(false);
-	const [ chatOpen, setChatOpen ] = useState(() => preview && window.innerWidth > 900 && new URLSearchParams(location.search).get("chat") !== "0");
+	const [ localChat, setLocalChat ] = useState(() => preview && window.innerWidth > 900 && new URLSearchParams(location.search).get("chat") !== "0");
+	const chatOpen = stage ? stage.side === "chat" : localChat;
+	function setChatOpen(next) {
+		if (!stage) return setLocalChat(next);
+		stage.select((current) => {
+			const open = typeof next === "function" ? next(current === "chat") : next;
+			return open ? "chat" : "";
+		});
+	}
 	const [ chatUnread, setChatUnread ] = useState(false);
 	const [ copyToast, setCopyToast ] = useState(false);
 	const participantsRef = useRef(null);
@@ -1034,6 +1072,12 @@ export function Conference({ preview = false }) {
 		}
 	}, [ chatOpen ]);
 
+	const sharedScreen = useData(() => stage && root.room?.users?.find((user) => user.connected && user.screencast)?.identity, [ room, !!stage ]);
+	useEffect(() => {
+		if (sharedScreen) runInAction(() => {
+			root.room.maximized = [ sharedScreen, USER_CHANNEL.screencast ];
+		});
+	}, [ sharedScreen ]);
 	const hasMaximized = isValid(maximized) && isValid(maximizedUser) &&
 		(preview || maximizedUserCamera === true && maximized[1] === USER_CHANNEL.personality || maximizedUserScreencast === true && maximized[1] === USER_CHANNEL.screencast);
 
@@ -1115,7 +1159,7 @@ export function Conference({ preview = false }) {
 			const dy = touchStartY - e.changedTouches[0].clientY;
 			touchStartY = null;
 			if (dy > 80 && !safeDrivingRef.current && enteredRef.current) {
-				setSafeDriving(true);
+				if (controller?.stageRole !== "viewer") setSafeDriving(true);
 			} else if (dy < -80 && safeDrivingRef.current) {
 				setSafeDriving(false);
 			}
@@ -1130,14 +1174,17 @@ export function Conference({ preview = false }) {
 
 	const error = useData(() => root.room?.error, [ room ]);
 	const reconnecting = state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting;
-	const ready = isValid(room) && (state === "connected" || reconnecting);
+	const ready = isValid(room) && (state === "connected" || reconnecting) && (!stage || entered);
 
 	if (ready) {
+		const panelOpen = chatOpen || !!stage?.drawer;
+		const onStage = stage ? new Set(stage.people.filter((p) => p.role !== "viewer").map((p) => p.id)) : null;
+		const visible = onStage ? users.filter((u) => onStage.has(u.identity)) : users;
 		let content;
 		if (hasMaximized) {
-			content = <ConferenceFullscreenLayout preview={preview} users={users} maximizedUser={maximizedUser} maximizedChannel={maximized[1]} theater={theater} onTheater={() => setTheater(!theater)} />;
+			content = <ConferenceFullscreenLayout preview={preview} users={visible} maximizedUser={maximizedUser} maximizedChannel={maximized[1]} theater={theater} onTheater={() => setTheater(!theater)} />;
 		} else {
-			content = <ConferenceDefaultLayout preview={preview} users={users} onEnterTheater={(identity, channel) => {
+			content = <ConferenceDefaultLayout panelWidth={panelOpen ? chatWidth : 0} preview={preview} users={visible} onEnterTheater={(identity, channel) => {
 				runInAction(() => {
 					root.room.maximized = [ identity, channel ];
 				});
@@ -1145,7 +1192,7 @@ export function Conference({ preview = false }) {
 			}} />;
 		}
 
-		return <div className={cn(styles.conference_container, theater && hasMaximized ? styles.conference_container_theater : null, chatOpen ? styles.conference_container_chat_open : null)} style={{ "--chat-width": `${chatWidth}px` }}>
+		return <div className={cn(styles.conference_container, stage && styles.managed, theater && hasMaximized ? styles.conference_container_theater : null, panelOpen ? styles.conference_container_chat_open : null)} style={{ "--chat-width": `${chatWidth}px` }}>
 			<div className={styles.conference_body} inert={entered !== true} aria-hidden={entered !== true}>
 				<div className={styles.conference_content}>
 					<div className={styles.conference_content_layer}>
@@ -1153,12 +1200,13 @@ export function Conference({ preview = false }) {
 					</div>
 					<div className={styles.room_watermark} aria-hidden="true" inert><Brand /></div>
 				</div>
+				{stage?.drawer && <SidePanel width={chatWidth} maxWidth={maxChatWidth} onResize={onChatResize}>{stage.drawer}</SidePanel>}
 				{ chatOpen ? <ConferenceChat onClose={() => setChatOpen(false)} width={chatWidth} maxWidth={maxChatWidth} onResize={onChatResize} /> : null }
 			</div>
 			<div className={styles.conference_buttons} inert={entered !== true} aria-hidden={entered !== true} role="group" aria-label={t("conference.controls")}>
-				<div className={styles.toolbar_brand}><Brand /></div>
+				{!stage && <div className={styles.toolbar_brand}><Brand /></div>}
 				<div className={styles.toolbar_controls}>
-					<div className={styles.conference_media_group} role="group" aria-label={t("conference.devices")}>
+					{canSpeak && <div className={styles.conference_media_group} role="group" aria-label={t("conference.devices")}>
 						<button className={cn(styles.conference_button)} aria-pressed={!!microphone} onClick={onMicrophone} aria-label={t("settings.microphone")} data-tooltip={t("settings.microphone")} data-shortcut="Space">
 							<Icon name={microphone ? "mic" : "micOff"} size={22} />
 						</button>
@@ -1167,7 +1215,7 @@ export function Conference({ preview = false }) {
 								<Icon name={camera ? "video" : "videoOff"} size={22} />
 							</button> :
 							null }
-					</div>
+					</div>}
 					{ hasScreencast ? <button className={cn(styles.conference_button)} aria-pressed={!!screencast} onClick={onScreencast} aria-label={t("settings.screen_share")} data-tooltip={t("settings.screen_share")} data-shortcut="S">
 						<Icon name="screen" size={22} />
 					</button> : null }
@@ -1181,7 +1229,7 @@ export function Conference({ preview = false }) {
 					<button className={cn(styles.conference_button, styles.toolbar_secondary)} onClick={() => setSettingsOpen(!settingsOpen)} aria-label={t("settings.title")} data-tooltip={t("settings.title")}>
 						<Icon name="settings" size={22} />
 					</button>
-					<button className={cn(styles.conference_button, styles.safe_driving_toggle)} onClick={() => setSafeDriving(true)} aria-label={t("safe_driving.title")} data-tooltip={t("safe_driving.title")}>
+					<button className={cn(styles.conference_button, styles.safe_driving_toggle)} hidden={!canSpeak} onClick={() => setSafeDriving(true)} aria-label={t("safe_driving.title")} data-tooltip={t("safe_driving.title")}>
 						<Icon name="car" size="1em" />
 					</button>
 					<details className={styles.mobile_more} onClick={(e) => {
@@ -1192,7 +1240,7 @@ export function Conference({ preview = false }) {
 							<button onClick={onCopyLink}><Icon name="users" />{t("tooltip.invite")}</button>
 							{hasScreencast && <button onClick={onScreencast} aria-pressed={!!screencast}><Icon name="screen" />{t("settings.screen_share")}</button>}
 							<button onClick={() => setSettingsOpen(true)}><Icon name="settings" />{t("settings.title")}</button>
-							<button onClick={() => setSafeDriving(true)}><Icon name="mic" />{t("safe_driving.title")}</button>
+							<button hidden={!canSpeak} onClick={() => setSafeDriving(true)}><Icon name="mic" />{t("safe_driving.title")}</button>
 							{camera && canSwapCamera && <button onClick={() => controller?.swapCamera()}><Icon name="video" />{t("tooltip.swap_camera")}</button>}
 							<VolumeSlider />
 						</div>
@@ -1202,7 +1250,7 @@ export function Conference({ preview = false }) {
 						<Icon name="phoneDown" size={23} />
 					</button>
 				</div>
-				<div className={styles.toolbar_actions}><button className={styles.room_people} onClick={() => participantsRef.current.showModal()} aria-label={t("conference.participants")}><Icon name="users" size={17} />{users.filter((user) => user.connected).length}</button><button className={styles.invite_button} aria-label={t("tooltip.invite")} title={t("tooltip.invite")} onClick={onCopyLink}><Icon name="plus" size={17} /><span>{t("tooltip.invite")}</span></button></div>
+				{!stage && <div className={styles.toolbar_actions}><button className={styles.room_people} onClick={() => participantsRef.current.showModal()} aria-label={t("conference.participants")}><Icon name="users" size={17} />{users.filter((user) => user.connected).length}</button><button className={styles.invite_button} aria-label={t("tooltip.invite")} title={t("tooltip.invite")} onClick={onCopyLink}><Icon name="plus" size={17} /><span>{t("tooltip.invite")}</span></button></div>}
 			</div>
 			<dialog ref={participantsRef} className={styles.roster} aria-label={t("conference.participants")} onClick={(event) => {
 				if (event.target === event.currentTarget) participantsRef.current.close();
@@ -1216,7 +1264,7 @@ export function Conference({ preview = false }) {
 					}}>{t("tooltip.invite")}</button>
 				</section>
 			</dialog>
-			{ entered === true && safeDriving ?
+			{ entered === true && canSpeak && safeDriving ?
 				<div className={styles.safe_driving_overlay}>
 					<div className={styles.safe_driving_content}>
 						<button aria-label={microphone ? t("safe_driving.tap_to_mute") : t("safe_driving.tap_to_unmute")} aria-pressed={!!microphone} className={cn(styles.safe_driving_mic, microphone ? styles.safe_driving_mic_on : styles.safe_driving_mic_off)} onClick={onMicrophone}>
@@ -1239,6 +1287,7 @@ export function Conference({ preview = false }) {
 					<ConferenceUserEntrance data={root.room.users[0]} preview={preview} />
 				</div>
 			}
+			{stage && audioBlocked && <button className={styles.copy_toast} onClick={() => controller.room.startAudio()}><Icon name="volume" />{t("conference.unmute")}</button>}
 			{ copyToast ?
 				<div className={styles.copy_toast} role={copyToast === "failed" ? "alert" : "status"}>
 					<Icon name={copyToast === "failed" ? "close" : "check"} /> {t(copyToast === "failed" ? "toast.copy_failed" : "toast.invite_copied")}
@@ -1268,10 +1317,16 @@ export function Conference({ preview = false }) {
 	</div>;
 }
 
-function ConferencePage({ roomId, p2p }) {
+function ConferencePage({ roomId, p2p, stage = null, request, deviceChoice }) {
 	useEffect(() => {
 		const ctrl = p2p ? new P2PRoomController() : new LiveKitRoomController();
 		controller = ctrl;
+		if (stage) {
+			ctrl.stageRequest = request;
+			ctrl.stageRole = stage.role;
+			ctrl.initialDevices = deviceChoice.current;
+			deviceChoice.current = null;
+		}
 
 		ctrl.start(roomId);
 
@@ -1280,6 +1335,13 @@ function ConferencePage({ roomId, p2p }) {
 			controller = null;
 		};
 	}, [ roomId, p2p ]);
+
+	useEffect(() => {
+		if (stage && controller) {
+			controller.stageSpeakers = new Set(stage.people.filter((person) => person.role !== "viewer").map((person) => person.id));
+			controller.changeRole(stage.role);
+		}
+	}, [ stage?.role, stage?.people ]);
 
 	useEffect(() => {
 		if (!("wakeLock" in navigator)) return;
@@ -1316,7 +1378,7 @@ function ConferencePage({ roomId, p2p }) {
 		};
 	}, []);
 
-	return <Conference />;
+	return <Conference stage={stage} />;
 }
 
 export function MenuPage({ onCreatePreview, onReturnPreview }) {
@@ -1331,7 +1393,19 @@ export function MenuPage({ onCreatePreview, onReturnPreview }) {
 	const [ pending, setPending ] = useState(false);
 	const [ error, setError ] = useState("");
 	const [ settingsOpen, setSettingsOpen ] = useState(false);
+	const [ restored, setRestored ] = useState(0);
 	useData(() => root.settings.language);
+
+	useEffect(() => {
+		// Back/forward cache restores React state from just before navigation.
+		function restore(event) {
+			if (!event.persisted) return;
+			setPending(false);
+			setRestored((version) => version + 1);
+		}
+		window.addEventListener("pageshow", restore);
+		return () => window.removeEventListener("pageshow", restore);
+	}, []);
 
 	async function onCreate() {
 		if (onCreatePreview) {
@@ -1358,6 +1432,7 @@ export function MenuPage({ onCreatePreview, onReturnPreview }) {
 			<div className={styles.home_actions}>
 				<div className={styles.home_identity}><Brand duet /></div>
 				<button className={styles.create_button} disabled={pending} onClick={onCreate}><Icon name="video" size={22} /><span>{pending ? t("menu.creating") : t("menu.create_meeting")}</span></button>
+				{!onCreatePreview && process.env.STAGE_ENABLED === "true" && (appConfig.devMode || location.hostname === "sozvon.now") && <StageHome key={restored} />}
 				{(lastRoom || onReturnPreview) && <button className={styles.return_button} onClick={onReturnPreview || (() => location.href = lastRoom)}><span>{t("menu.return_to_meeting")}</span><Icon name="arrow" size={20} /></button>}
 				{error && <p className={styles.home_error} role="alert">{error}</p>}
 				<label className={styles.p2p_row} title={t("menu.p2p_explanation")}><button className={cn(styles.main_p2p_switch, p2p && styles.main_p2p_switch_on)} role="switch" aria-label="P2P" aria-checked={p2p} onClick={() => setP2p(!p2p)}><span className={styles.main_p2p_switch_thumb} /></button><span>P2P</span></label>
@@ -1396,6 +1471,9 @@ export default function Page() {
 	}, []);
 
 	if (location.pathname === "/design") return <Suspense fallback={<div className={styles.conference_loading}>{t("conference.loading")}</div>}><DesignReview /></Suspense>;
+
+	const stageId = location.pathname.match(/^\/stage\/([^/]+)\/?$/)?.[1];
+	if (stageId && UUID_RE.test(stageId)) return <StagePage id={stageId} ConferencePage={ConferencePage} Lobby={ConferenceUserEntrance} />;
 
 	if (!isValid(roomId)) {
 		return <MenuPage />;

@@ -8,14 +8,15 @@ import morgan from "morgan";
 
 import appConfig from "./config.js";
 import { createRoomRouter } from "./router/room.js";
+import { createStageRouter } from "./router/stage.js";
 
-export function createApp(config = appConfig, { readiness } = {}) {
+export function createApp(config = appConfig, { readiness, media, recorder, mailer } = {}) {
 	const app = express();
 	app.disable("x-powered-by");
 	app.set("trust proxy", "loopback");
 	app.use(helmet());
 	app.use(morgan("short", { skip: (req) => req.path === "/healthz" || req.path === "/readyz" }));
-	app.use(cors({ origin: (origin, callback) => {
+	app.use(cors({ credentials: true, origin: (origin, callback) => {
 		if (!origin || config.allowedOrigins.includes(origin) || (config.devMode && (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin))) callback(null, true);
 		else callback(Object.assign(new Error("Origin is not allowed"), { status: 403 }));
 	} }));
@@ -41,6 +42,7 @@ export function createApp(config = appConfig, { readiness } = {}) {
 			ready = false; checkedAt = 0; res.status(503).json({ status: "unavailable" });
 		}
 	});
+	if (config.stage?.database) app.use("/room/stage", createStageRouter(config, media || client, recorder, mailer));
 	app.use("/room", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
 	app.use(createRoomRouter(config));
 	app.use((error, req, res, next) => {

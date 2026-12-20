@@ -75,6 +75,27 @@ test("preview lobby joins the demo without requesting camera permission", async(
 	expect(errors).toEqual([]);
 });
 
+test("restoring a frozen home page clears the pending Create state", async({ page }) => {
+	let release;
+	const held = new Promise((resolve) => {
+		release = resolve;
+	});
+	await page.route("**/room/create", async(route) => {
+		await held;
+		await route.fulfill({ json: {} });
+	});
+	await page.goto("/");
+	const create = page.getByRole("button", { name: /Create meeting|Создать встречу/ });
+	try {
+		await create.click();
+		await expect(page.getByRole("button", { name: /Creating|Создаём|Создание/ })).toBeDisabled();
+		await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+		await expect(create).toBeEnabled();
+	} finally {
+		release();
+	}
+});
+
 test("home reports a failed create and allows retry", async({ page }) => {
 	await page.route("**/room/create", (route) => route.fulfill({ json: {} }));
 	await page.goto("/");
@@ -496,6 +517,15 @@ test("home buttons and labels share one center and size on desktop and phone", a
 		const back = page.getByRole("button", { name: /Return to meeting|Вернуться во встречу/, exact: true });
 		await expect(create).toBeVisible();
 		await expect(back).toBeVisible();
+		await page.mouse.move(0, 0);
+		const before = await create.boundingBox();
+		await create.hover();
+		await create.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+		expect(await create.boundingBox()).toEqual(before);
+		await page.mouse.down();
+		await expect(create).toHaveCSS("transform", "none");
+		await page.mouse.move(0, 0);
+		await page.mouse.up();
 		for (const viewport of [ { width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 740 } ]) {
 			await page.setViewportSize(viewport);
 			await expect.poll(() => page.evaluate((width) => {

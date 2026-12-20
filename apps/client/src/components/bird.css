@@ -31,7 +31,7 @@
 @keyframes sing { 0%, 15%, 28%, 42%, 100% { transform: none; } 9%, 21%, 35% { transform: rotate(-20deg); } }
 @keyframes sound-wave { 0%, 60% { transform: scaleY(.18); opacity: .38; } 34%, 100% { transform: scaleY(1); } }
 @keyframes reply { 0%, 39%, 100% { color: #ffda56; } 50%, 90% { color: #63e2d3; } }
-.songbird { color: var(--bird, currentColor); filter: var(--outline, none); }
+.songbird { color: var(--bird-fill, var(--bird, currentColor)); }
 .feathers { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: flex; padding: 5px 8px; background: #10161dbd; border-radius: 40px; }
 .feathers button { display: grid; place-items: center; position: relative; border-radius: 50%; width: 34px; height: 34px; background: none; }
 .feathers button::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--sample); }

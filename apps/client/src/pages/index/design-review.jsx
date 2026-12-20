@@ -71,7 +71,7 @@ function LogoGallery() {
 	return <div className={styles.gallery}>
 		<div className={styles.gallery_header}><Brand /></div>
 		<div className={styles.logo_canvas}><img src="/brand/v2/zov-mark.svg" width="128" height="128" alt="sozvon" /></div>
-		<p>sozvon · Дуэт</p>
+		<p>sozvon Дуэт</p>
 		<div className={styles.downloads}><a href="/brand/v2/zov-mark.svg" download>SVG ↓</a><a href="/brand/v2/zov-mark.png" download>PNG ↓</a></div>
 	</div>;
 }
