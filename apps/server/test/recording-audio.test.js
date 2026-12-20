@@ -99,3 +99,17 @@ test("OpenAI uses low effort on Astra and retries only short explicit throttles 
 	await assert.rejects(openAIResponse(options, "Notes", input, send, (n) => delays.push(n)), /unavailable/);
 	assert.deepEqual(responses, [ 200 ]);
 });
+
+test("audio retries only the interrupted excerpt, allowing recovery between gateway failures", async() => {
+	const attempts = [], delays = [];
+	const content = [ { type: "input_audio", input_audio: { format: "wav", data: "test" } } ];
+	const send = async(url, opts) => {
+		attempts.push(opts.body);
+		if (attempts.length < 3) return new Response(null, { status: 502 });
+		return Response.json({ output: [ { content: [ { type: "output_text", text: "Recovered" } ] } ] });
+	};
+	const answer = await openAIResponse({ model: "gpt-6.3-astra", key: "test" }, "Transcribe", content, send, (n) => delays.push(n));
+	assert.equal(answer, "Recovered");
+	assert.deepEqual(delays, [ 3000, 15000 ]);
+	assert.equal(new Set(attempts).size, 1);
+});

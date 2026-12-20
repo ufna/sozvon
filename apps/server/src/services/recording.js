@@ -74,6 +74,9 @@ export async function openAIResponse(options, instructions, content, request = f
 	const payload = JSON.stringify({ model: options.model, store: false, instructions,
 		...(options.model === "gpt-6.3-astra" && { reasoning: { effort: "low" } }),
 		input: [ { role: "user", content } ] });
+	// A long take can outlast short gateway outages. Space out the same
+	// two retries for background audio, keeping interactive answers fast.
+	const delays = content[0]?.type === "input_audio" ? [ 3, 15 ] : [ 1, 2 ];
 	let res;
 	for (let attempt = 0; ; attempt++) {
 		res = await request("https://api.rout.im/v1/responses", {
@@ -87,10 +90,10 @@ export async function openAIResponse(options, instructions, content, request = f
 		// Retry only this request on transient gateway or rate-limit errors.
 		// Never replay earlier excerpts or retry authentication failures.
 		const retry = Number(res.headers.get("retry-after"));
-		if (![ 429, 502, 503, 504 ].includes(res.status) || attempt >= 2 || !Number.isFinite(retry) || retry > 15) {
+		if (![ 429, 502, 503, 504 ].includes(res.status) || attempt >= delays.length || !Number.isFinite(retry) || retry > 15) {
 			throw new Error("OpenAI response unavailable");
 		}
-		await pause(Math.max(2 ** attempt, retry) * 1000);
+		await pause(Math.max(delays[attempt], retry) * 1000);
 	}
 	const body = await res.json();
 	const text = body.output?.flatMap((item) => item.content || []).filter((c) => c.type === "output_text").map((c) => c.text).join("").trim();
