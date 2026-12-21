@@ -119,12 +119,32 @@ test("the graphite proposal stays selected across screen changes and reload", as
 	await expect(page.locator("html")).toHaveAttribute("data-palette", "studio");
 });
 
+test("lobby buttons keep their gradient without a bright rim", async({ page }) => {
+	await page.goto("/design?embed=1&view=lobby");
+	const controls = page.getByRole("region", { name: "Перед входом" }).getByRole("group", { name: "Управление встречей" });
+	const camera = controls.getByRole("button", { name: "Камера", exact: true });
+	await expect(camera).toHaveCSS("background-image", /linear-gradient/);
+	for (const button of await controls.getByRole("button").all()) {
+		await expect(button).toHaveCSS("border-top-width", "0px");
+		await expect(button).toHaveCSS("box-shadow", "none");
+	}
+	await camera.hover();
+	await expect(camera).toHaveCSS("border-top-width", "0px");
+	await expect(camera).toHaveCSS("box-shadow", "none");
+	await camera.click();
+	await page.mouse.move(0, 0);
+	await expect(camera).toHaveAttribute("aria-pressed", "true");
+	await expect(camera).toHaveCSS("background-image", /linear-gradient/);
+	await expect(camera).toHaveCSS("box-shadow", "none");
+	await page.keyboard.press("Tab");
+	await expect(controls.getByRole("button", { name: "Настройки", exact: true })).toHaveCSS("outline-style", "solid");
+});
+
 test("lobby controls align with the preview and a changed nickname survives joining", async({ page }) => {
 	await page.goto("/design?embed=1&view=lobby");
 	const lobby = page.getByRole("region", { name: "Перед входом" });
 	const preview = await lobby.getByRole("group", { name: "Превью", exact: true }).boundingBox();
 	const controls = await lobby.getByRole("group", { name: "Управление встречей", exact: true }).boundingBox();
-	await expect(lobby.getByRole("button", { name: "Камера", exact: true })).toHaveCSS("background-image", /linear-gradient/);
 	expect(Math.abs(preview.x - controls.x)).toBeLessThan(1);
 	expect(Math.abs(preview.width - controls.width)).toBeLessThan(1);
 	await lobby.getByRole("button", { name: /изменить имя/ }).click();
