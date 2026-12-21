@@ -9,7 +9,7 @@ import { createRecorder } from "../services/recording.js";
 import { stageAccounts } from "../services/stage-accounts.js";
 import { stageDiscussion } from "../services/stage-discussion.js";
 import { plans } from "../services/stage-plans.js";
-import { stageRecordings } from "../services/stage-recordings.js";
+import { recordingHours, stageRecordings } from "../services/stage-recordings.js";
 
 const digest = (key) => createHash("sha256").update(key).digest("hex");
 const initialRole = (room) => room.mode === "call" && room.phase === "live" ? "speaker" : "viewer";
@@ -72,7 +72,7 @@ export function createStageRouter(config, media, recorder = createRecorder(confi
 	const capture = !!(options.directory && (options.code || options.publicTrial || config.devMode && config.bind === "127.0.0.1"));
 	const localSpeech = !!options.gigaPython;
 	const ai = capture && !!options.key && (!!options.code || options.publicTrial || (localSpeech && options.demoBilling));
-	const features = { capture, ai, publicTrial: options.publicTrial, localSpeech: ai && localSpeech, protected: !!options.code };
+	const features = { capture, recordingHours, ai, publicTrial: options.publicTrial, localSpeech: ai && localSpeech, protected: !!options.code };
 	router.use((req, res, next) => {
 		res.set("Cache-Control", "private, no-store");
 		next();

@@ -31,7 +31,7 @@ const paths = {
 	edit: <><path d="m16 3 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 7Z" /></>,
 	arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
 	video: <><rect x="3" y="5" width="12" height="14" rx="3" /><path d="m15 9 6-3v12l-6-3" /></>,
-	videoOff: <><path d="M15 9V7a2 2 0 0 0-2-2H9M3 5v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M15 9l6-3v12l-3-1.5M3 3l18 18" /></>,
+	videoOff: <><path d="M9 5h3a3 3 0 0 1 3 3v3m0-2 6-3v11l-2-1M5.2 5.2A3 3 0 0 0 3 8v8a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-1M3 3l18 18" /></>,
 	screen: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 17v4M8 21h8" /></>,
 	volume: <><path d="m11 4-5 4H3v8h3l5 4V4ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14" /></>,
 	volumeOff: <><path d="m11 4-5 4H3v8h3l5 4V4ZM16 9l5 6M16 15l5-6" /></>,

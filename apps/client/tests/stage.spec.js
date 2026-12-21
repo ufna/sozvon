@@ -463,6 +463,36 @@ test("backstage, audience, audience interaction and role changes", async({ brows
 	expect(errors).toEqual([]);
 });
 
+test("the open player and transcript disappear when the server deadline passes", async({ page }) => {
+	const id = crypto.randomUUID();
+	const clip = { id: crypto.randomUUID(), started: Date.now(), video: true, files: [ "mp4" ], processing: "ready",
+		expiresAt: Date.now() + 60000, expiresInMs: 60000, notes: { transcript: [ { at: 0, text: "Sample text" } ], summary: "Sample summary" } };
+	let expired = false, transfers = 0;
+	await page.clock.install();
+	await page.route("**/room/stage/" + id + "/*", (route) => {
+		const op = route.request().url().split("/").pop();
+		if (op === "file") {
+			transfers++;
+			return route.fulfill({ contentType: "video/mp4", body: "test" });
+		}
+		const info = { id, title: "Test", phase: "ended", hasRecordings: true };
+		return route.fulfill({ json: op === "info" ? info : op === "recordings" ? (expired ? [] : [ clip ]) : clip });
+	});
+	await page.goto("/stage/" + id);
+	await expect(page.locator("video")).toBeVisible();
+	await expect(page.getByText("Sample text", { exact: false })).toBeVisible();
+	await expect(page.getByText(/Download before/)).toBeVisible();
+	const download = page.waitForEvent("download");
+	await page.getByRole("button", { name: /MP4/ }).click();
+	expect((await download).suggestedFilename()).toMatch(/\.mp4$/);
+	expect(transfers).toBe(1);
+	expired = true;
+	await page.clock.fastForward(61000);
+	await expect(page.getByText(/materials have expired/)).toBeVisible();
+	await expect(page.locator("video")).toHaveCount(0);
+	await expect(page.getByText(/Sample text|Sample summary|Markdown/)).toHaveCount(0);
+});
+
 test("a silent rehearsal records before anyone shares a device", async({ page }) => {
 	test.skip(process.env.TEST_CAPTURE !== "video", "Needs local Egress");
 	test.setTimeout(80000);
@@ -476,6 +506,7 @@ test("a silent rehearsal records before anyone shares a device", async({ page })
 	await expect(button(page, "Camera")).toHaveAttribute("aria-pressed", "false");
 	await button(page, "Start recording").click();
 	const form = page.getByRole("dialog");
+	await expect(form.getByText(/8 hours after it stops/)).toBeVisible();
 	await form.getByText("Save audio").click();
 	await button(form, "Start recording").click();
 	await expect(button(page, "Stop recording")).toBeVisible({ timeout: 20000 });
@@ -485,6 +516,11 @@ test("a silent rehearsal records before anyone shares a device", async({ page })
 	await expect(form.locator("video")).toBeVisible({ timeout: 30000 });
 	await expect.poll(() => form.locator("video").evaluate((el) => el.duration)).toBeGreaterThan(1);
 	await expect(form.getByText(/M4A/)).toBeVisible();
+	const deadline = form.locator("time");
+	await expect(deadline).toBeVisible();
+	const remaining = Date.parse(await deadline.getAttribute("datetime")) - Date.now();
+	expect(remaining).toBeGreaterThan(8 * 3600000 - 60000);
+	expect(remaining).toBeLessThanOrEqual(8 * 3600000);
 	page.on("dialog", (dialog) => dialog.accept());
 	await button(page, "Delete materials").click();
 	await expect(button(page, "Delete materials")).toHaveCount(0);

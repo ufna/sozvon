@@ -22,6 +22,11 @@ test("demo call controls, chat and settings work without media access", async({ 
 	await expect(microphone).toHaveAttribute("aria-pressed", "true");
 	await microphone.click();
 	await expect(microphone).toHaveAttribute("aria-pressed", "false");
+	const camera = page.getByRole("button", { name: "Камера", exact: true });
+	await camera.hover();
+	await expect(camera).toHaveCSS("border-radius", "50%");
+	await camera.click();
+	await expect(camera).toHaveCSS("border-radius", "50%");
 	const chat = page.getByRole("button", { name: "Чат", exact: true });
 	if (await chat.getAttribute("aria-pressed") !== "true") await chat.click();
 	await page.getByRole("textbox", { name: "Введите сообщение..." }).fill("Проверяем новый созвон");
@@ -119,6 +124,7 @@ test("lobby controls align with the preview and a changed nickname survives join
 	const lobby = page.getByRole("region", { name: "Перед входом" });
 	const preview = await lobby.getByRole("group", { name: "Превью", exact: true }).boundingBox();
 	const controls = await lobby.getByRole("group", { name: "Управление встречей", exact: true }).boundingBox();
+	await expect(lobby.getByRole("button", { name: "Камера", exact: true })).toHaveCSS("background-image", /linear-gradient/);
 	expect(Math.abs(preview.x - controls.x)).toBeLessThan(1);
 	expect(Math.abs(preview.width - controls.width)).toBeLessThan(1);
 	await lobby.getByRole("button", { name: /изменить имя/ }).click();

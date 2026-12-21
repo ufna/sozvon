@@ -441,6 +441,34 @@ test("the public pilot activates one verified trial, never a paid plan or demo",
 	assert.equal(replay.until, trial.until);
 });
 
+test("the 8 hour deadline removes owner and published access even before the next cleanup pass", async(t) => {
+	const { create, send } = await fixture(t, { STAGE_RECORDINGS: "/recordings", STAGE_ACCESS_CODE: "pilot", ROUTIM_API_KEY: "test" });
+	assert.equal((await send("stage/options")).recordingHours, 8);
+	const { owner, post } = await create({ code: "pilot" });
+	await post("enter", owner, { name: "Organizer" });
+	const { recording } = await post("record", owner, { video: true, audio: true, ai: true, expiresAt: 1 });
+	const clip = recording.id;
+	await post("stop", owner, { clip });
+	await post("publish", owner, { clip, value: true });
+	const { stopped, expiresAt } = await post("clip", null, { clip });
+	assert.equal(expiresAt, stopped + 8 * 3600000);
+	const ask = { clip, question: "When?" };
+	await post("ask", owner, ask);
+	let now = expiresAt - 1;
+	t.mock.method(Date, "now", () => now);
+	assert.equal((await post("recordings", null))[0].expiresInMs, 1);
+	assert.ok((await post("clip", owner, { clip })).notes.summary);
+	now++;
+	for (const person of [ owner, null ]) {
+		assert.deepEqual(await post("recordings", person), []);
+		await post("clip", person, { clip }, 403);
+		await post("file", person, { clip, format: "mp4" }, 403);
+	}
+	await post("publish", owner, { clip, value: true }, 403);
+	await post("ask", owner, ask, 403);
+	assert.equal((await post("info", owner)).hasRecordings, false);
+});
+
 test("local speech offers Claude text processing only on the explicit development pilot", async(t) => {
 	const options = { STAGE_GIGAAM_PYTHON: "/path/to/python", ROUTIM_API_KEY: "test", STAGE_RECORDINGS: "/recordings" };
 	const { send } = await fixture(t, options);

@@ -1280,17 +1280,7 @@
 .home_identity :global(.brand-symbol) { width: 38px; height: 38px; }
 .create_button:disabled { cursor: wait; }
 .create_button:active { box-shadow: inset 0 1px 4px #0004, 0 3px 10px #0002; }
-.conference_media_group { display: flex; align-items: center; background: var(--button-face); border: 1px solid var(--button-border); border-radius: 999px; box-shadow: var(--button-shadow); }
-.conference_media_group > .conference_button { width: 58px; border: none; box-shadow: none; background: transparent; border-radius: 999px 0 0 999px; }
-.conference_media_group > .conference_button:last-child:not(:first-child) { border-radius: 0 999px 999px 0; }
-.conference_media_group > .conference_button:first-child:last-child { border-radius: 999px; }
-.conference_media_group > .conference_button + .conference_button,
-.conference_media_group > .conference_button + div { position: relative; }
-.conference_media_group > .conference_button + .conference_button::before,
-.conference_media_group > .conference_button + div::before { content: ""; position: absolute; inset-inline-start: 0; top: 12px; bottom: 12px; width: 1px; background: #ffffff21; z-index: 1; }
-.conference_media_group > div > .conference_button { width: 58px; border: none; box-shadow: none; background: transparent; border-radius: 0 999px 999px 0; }
-.conference_media_group .conference_button:hover { background: #ffffff09; }
-.conference_media_group .conference_button[aria-pressed="true"] { color: var(--accent); background: #ffffff04; }
+.conference_media_group { display: flex; align-items: center; gap: 4px; }
 .conference_media_group .conference_button[aria-pressed="false"] { color: #b1b1b1; }
 .conference_media_group .conference_button:focus-visible { outline-offset: -2px; }
 .conference_user_entrance_buttons > .conference_button_red { background: linear-gradient(180deg, #dc4650, #c82f3a); color: #ffffff; border-color: #ff647055; min-width: 48px; }
@@ -1298,8 +1288,6 @@
 @media (max-width: 640px) {
 	.home_identity :global(.brand-name) { font-size: 30px; }
 	.home_identity :global(.brand-symbol) { width: 34px; height: 34px; }
-	.conference_media_group > .conference_button,
-	.conference_media_group > div > .conference_button { width: 48px; min-width: 44px; }
 }
 
 
@@ -1380,12 +1368,10 @@
 .room_people { padding: 10px; border-radius: 22px; background: none; color: var(--text-secondary); }
 .room_people:hover, .invite_button { background: var(--surface-raised); }
 .toolbar_controls { gap: 4px; background: var(--surface); padding: 5px; border-radius: 34px; }
-.toolbar_controls .conference_button, .conference_media_group > .conference_button { background: transparent; border: none; box-shadow: none; border-radius: 50%; width: 46px; height: 46px; min-width: 46px; }
+.toolbar_controls .conference_button { background: transparent; border: none; box-shadow: none; border-radius: 50%; width: 46px; height: 46px; min-width: 46px; }
 .toolbar_controls .conference_button:hover { background: var(--surface-hover); }
 .toolbar_controls .conference_button[aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
-.toolbar_controls .conference_media_group { gap: 4px; background: none; border: none; box-shadow: none; }
 .toolbar_controls .conference_media_group .conference_button[aria-pressed=true] { background: var(--text); color: var(--bg); }
-.toolbar_controls .conference_media_group button::before { display: none; }
 .toolbar_controls .conference_leave_button { background: #ea5159; color: white; width: 68px; border-radius: 28px; }
 .toolbar_controls .conference_leave_button:hover { background: #cf434a; }
 .conference_container_theater .conference_body { padding-top: 0; }
@@ -1400,6 +1386,15 @@
 .conference_user_control_button:hover { background: #454b52; }
 .conference_user_container_maximized .conference_user_controls { opacity: 1; }
 .conference_user_container_entrance .conference_user { border-color: transparent; }
+.conference_user_entrance_buttons .conference_button:not(.conference_button_red) {
+	background: linear-gradient(#27292b, #1d1f21);
+	border-color: #ffffff0c;
+	box-shadow: inset 0 1px #ffffff04, 0 2px 6px #0002;
+	color: color-mix(in srgb, var(--text) 86%, var(--surface));
+}
+.conference_user_entrance_buttons .conference_button:not(.conference_button_red):hover { background: linear-gradient(#323538, #27292b); color: var(--text); }
+.conference_user_entrance_buttons .conference_button[aria-pressed="true"] { background: linear-gradient(#35383b, #292c2f); color: var(--accent); }
+.conference_user_entrance_buttons .conference_button[aria-pressed="true"]:hover { background: linear-gradient(#3c4043, #303337); color: var(--accent); }
 .conference_user_entrance_buttons .conference_entrance_button { background: var(--accent); color: var(--on-accent); border-radius: 30px; box-shadow: none; }
 .conference_user_entrance_buttons .conference_entrance_button:hover { background: var(--accent-hover); }
 .conference_user_entrance_buttons .conference_entrance_button_text { color: inherit; }
@@ -1437,7 +1432,7 @@
 	.toolbar_actions { inset-inline-end: 12px; gap: 6px; }
 	.toolbar_brand :global(.brand-name) { height: 13px; }
 	.toolbar_controls { gap: 3px; }
-	.toolbar_controls .conference_media_group > .conference_button, .toolbar_controls .conference_button { min-width: 44px; width: 44px; height: 44px; border-radius: 50%; }
+	.toolbar_controls .conference_button { min-width: 44px; width: 44px; height: 44px; border-radius: 50%; }
 	.toolbar_controls .conference_leave_button { width: 54px; border-radius: 30px; }
 	.conference_buttons_gap { width: 0; }
 	.duet .conference_user_name { top: calc(50% + 12 * var(--unit)); }

@@ -1,3 +1,10 @@
+export const recordingHours = 8;
+
+// Older installations may have recordings made before a deadline was announced.
+const deadline = "json_extract(body, '$.expiresAt')";
+const unexpired = `(${deadline} IS NULL OR ${deadline} > ?)`;
+const visible = `state!='recording' AND (published=1 OR ?) AND ${unexpired}`;
+
 // Recording lifetimes are independent of the stage. Keep the large transcript
 // out of presence updates and let a new take start while an earlier one finishes.
 export function stageRecordings(db, recorder, billing, publicTrial) {
@@ -5,6 +12,7 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		id TEXT PRIMARY KEY, event TEXT NOT NULL, state TEXT NOT NULL,
 		published INTEGER DEFAULT 0, body TEXT NOT NULL, notes TEXT);
 		CREATE INDEX IF NOT EXISTS recording_event ON recordings(event, state);
+		CREATE INDEX IF NOT EXISTS recording_expiry ON recordings(${deadline});
 		CREATE UNIQUE INDEX IF NOT EXISTS one_active ON recordings(event) WHERE state='recording';
 		CREATE TABLE IF NOT EXISTS recording_answers (
 			clip TEXT REFERENCES recordings(id) ON DELETE CASCADE,
@@ -37,20 +45,22 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 	};
 	function status(event, owner) {
 		const clip = active(event);
-		const available = db.prepare("SELECT 1 FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) LIMIT 1").get(event, Number(owner));
+		const available = db.prepare(`SELECT 1 FROM recordings WHERE event=? AND ${visible} LIMIT 1`).get(event, Number(owner), Date.now());
 		return { hasRecordings: !!available, recording: clip && { id: clip.id, started: clip.started, audio: clip.audio, video: clip.video, ai: clip.ai, localSpeech: clip.localSpeech } };
 	}
 	const progress = new Map();
 	function list(event, owner) {
-		return db.prepare("SELECT state, published, body FROM recordings WHERE event=? AND state!='recording' AND (published=1 OR ?) ORDER BY rowid DESC")
-			.all(event, Number(owner)).map(({ state, published, body }) => {
+		const now = Date.now();
+		return db.prepare(`SELECT state, published, body FROM recordings WHERE event=? AND ${visible} ORDER BY rowid DESC`)
+			.all(event, Number(owner), now).map(({ state, published, body }) => {
 				const { capture, aiLimit, ...clip } = JSON.parse(body);
+				if (clip.expiresAt) clip.expiresInMs = clip.expiresAt - now;
 				return { ...clip, progress: progress.get(clip.id), processing: state, published: !!published };
 			});
 	}
 	function get(event, id, owner) {
 		if (typeof id !== "string") return null;
-		const row = db.prepare("SELECT * FROM recordings WHERE event=? AND id=? AND state!='recording' AND (published=1 OR ?)").get(event, id, Number(owner));
+		const row = db.prepare(`SELECT * FROM recordings WHERE event=? AND id=? AND ${visible}`).get(event, id, Number(owner), Date.now());
 		if (!row) return null;
 		const { capture, aiLimit, ...clip } = JSON.parse(row.body);
 		return { ...clip, notes: JSON.parse(row.notes), processing: row.state, published: !!row.published };
@@ -62,6 +72,25 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		await recorder.erase(id);
 		db.prepare("DELETE FROM recordings WHERE id=?").run(id);
 	}
+	// Deny access at the deadline even if removing a file needs another pass.
+	// Keep the row until all files are gone. Deletion cascades to private answers.
+	let sweeping = false;
+	async function purgeExpired() {
+		if (sweeping) return;
+		sweeping = true;
+		try {
+			const rows = db.prepare(`SELECT id FROM recordings WHERE ${deadline} <= ? AND state!='recording'`).all(Date.now());
+			for (const { id } of rows) {
+				try {
+					await erase(id);
+				} catch {
+					console.warn("Could not remove expired recording, will retry");
+				}
+			}
+		} finally {
+			sweeping = false;
+		}
+	}
 
 	// Answers belong to the organizer. Never attach them to a published clip.
 	const pendingAnswers = new Map();
@@ -72,8 +101,8 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		if (pendingAnswers.has(key)) return pendingAnswers.get(key);
 		const task = billing.ask(event, async() => {
 			const answer = await recorder.ask(clip.notes.transcript, question);
-			const result = db.prepare("INSERT INTO recording_answers SELECT id,?,? FROM recordings WHERE id=? AND event=?")
-				.run(fingerprint, answer, clip.id, event);
+			const result = db.prepare(`INSERT INTO recording_answers SELECT id,?,? FROM recordings WHERE id=? AND event=? AND ${unexpired}`)
+				.run(fingerprint, answer, clip.id, event, Date.now());
 			if (!result.changes) throw Object.assign(new Error("Recording deleted"), { status: 404 });
 			return answer;
 		});
@@ -100,9 +129,9 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		}
 	}
 	// A crash can happen between reserving minutes and persisting the take.
-	db.exec(`UPDATE subscriptions SET reserved=NULL WHERE reserved IS NOT NULL AND reserved NOT IN
-		(SELECT id FROM recordings WHERE state IN ('recording','pending'))`);
-	for (const { body } of db.prepare("SELECT body FROM recordings WHERE state='pending'").all()) process(JSON.parse(body));
+	db.prepare(`UPDATE subscriptions SET reserved=NULL WHERE reserved IS NOT NULL AND reserved NOT IN
+		(SELECT id FROM recordings WHERE state IN ('recording','pending') AND ${unexpired})`).run(Date.now());
+	for (const { body } of db.prepare(`SELECT body FROM recordings WHERE state='pending' AND ${unexpired}`).all(Date.now())) process(JSON.parse(body));
 
 	let starting = false;
 	async function start(event, name, formats) {
@@ -127,13 +156,17 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 	async function stop(clip, alreadyStopped = false) {
 		if (!alreadyStopped) await recorder.stop(clip.capture);
 		clip.stopped = Date.now();
+		clip.expiresAt = clip.stopped + recordingHours * 3600000;
 		db.prepare("UPDATE recordings SET state='pending', body=? WHERE id=?").run(JSON.stringify(clip), clip.id);
 		process(clip);
 	}
 	function monitor(serial) {
+		const sweep = () => purgeExpired().catch(() => console.warn("Could not check recording deadlines"));
+		sweep();
 		// Egress may reach its own limit or the last person may leave. Neither
 		// condition closes the event. Never stop a subsequent recording by mistake.
 		setInterval(() => {
+			sweep();
 			for (const { event, id } of db.prepare("SELECT event,id FROM recordings WHERE state='recording'").all()) {
 				serial(event, async() => {
 					const clip = active(event);

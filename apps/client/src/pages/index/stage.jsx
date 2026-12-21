@@ -139,7 +139,9 @@ function Plans({ features, selected, select, proceed, pending }) {
 	return <div className={s.form}>
 		<div className={s.offer}>
 			<ModeBirds slides />
-			<div><strong>{label("organizer")}</strong><p>{label("included")}</p></div>
+			<div><strong>{label("organizer")}</strong><p>{label("included")}</p>
+				{features.recordingHours && <p>{label("retention").replace("{hours}", features.recordingHours)}</p>}
+			</div>
 		</div>
 		<div className={s.plans}>
 			{plans.map((item) => <button key={item.id} aria-pressed={choice === item} disabled={!!unavailable(item) || pending} onClick={() => select(item.id)}>
@@ -382,6 +384,7 @@ function RecordForm({ room, send, close }) {
 		{room.features.ai && quota && <p>{quota.busy ? label("aiBusy") : label("aiLeft") + " " + minutes(quota.minutes)}
 			{formats.ai && " " + label("aiCap")}</p>}
 		{room.features.publicTrial && <p>{label("pilotRecord")}</p>}
+		{room.features.recordingHours && <p>{label("deleteAfter").replace("{hours}", room.features.recordingHours)}</p>}
 		<p>{label("recordConsent")}{formats.ai && " " + label(room.features.localSpeech ? "consentGiga" : "consentAI")}</p>
 		{failed && <p role="alert">{label("recordError")}</p>}
 		<button className={s.primary} disabled={busy || (formats.ai && noAI) || !Object.values(formats).some(Boolean)}>{label(busy ? "starting" : "record")}</button>
@@ -663,6 +666,20 @@ function Recordings({ room, send, request }) {
 	const [ clip, setClip ] = useState(null);
 	const [ revision, refresh ] = useState(0);
 	const [ error, setError ] = useState(false);
+	const [ expired, setExpired ] = useState(false);
+	// Use the server's remaining time even if the viewer's clock is off.
+	useEffect(() => {
+		const next = Math.min(...list.map((item) => item.expiresInMs ?? Infinity));
+		if (!Number.isFinite(next)) return;
+		const timer = setTimeout(() => {
+			const due = list.filter((item) => item.expiresInMs === next);
+			setList((items) => items.filter((item) => !due.includes(item)));
+			setClip((current) => due.some((item) => item.id === current?.id) ? null : current);
+			setExpired(true);
+			refresh((n) => n + 1);
+		}, next);
+		return () => clearTimeout(timer);
+	}, [ list ]);
 	useEffect(() => {
 		let cancelled = false;
 		let timer;
@@ -670,6 +687,7 @@ function Recordings({ room, send, request }) {
 			try {
 				const items = await request("recordings");
 				if (cancelled) return;
+				setError(false);
 				setList(items);
 				const choice = items.find((item) => item.id === selected) || items[0];
 				if (!choice || choice.processing === "pending") setClip(null);
@@ -691,6 +709,7 @@ function Recordings({ room, send, request }) {
 	async function change(op, data) {
 		if (await send(op, { ...data, clip: clip.id })) {
 			if (op === "erase") {
+				setExpired(false);
 				setSelected(null);
 				setClip(null);
 			}
@@ -711,7 +730,10 @@ function Recordings({ room, send, request }) {
 		{current?.processing === "pending" && <p role="status">{current.progress === 100 ? label("summarizing") :
 			current.progress > 0 ? label("aiOnly") + " " + current.progress + "%" : label("pending")}</p>}
 		{error && <p role="alert">{label("error")}</p>}
-		{!list.length && revision > 0 && <p>{label("deleted")}</p>}
+		{!list.length && revision > 0 && <p role="status">{label(expired ? "expiredRecording" : "deleted")}</p>}
+		{current?.expiresAt && <p className={s.balance}>{label("downloadBefore")} <time dateTime={new Date(current.expiresAt).toISOString()}>
+			{new Date(current.expiresAt).toLocaleString(getLocale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+		</time></p>}
 		{clip && current?.id === clip.id && <Playback key={clip.id} room={room} clip={clip} change={change} request={request} />}
 	</div>;
 }
@@ -720,6 +742,7 @@ function Playback({ room, clip, change, request }) {
 	const [ url, setUrl ] = useState("");
 	const [ error, setError ] = useState(false);
 	const player = useRef(null);
+	const primaryFile = useRef(null);
 	const [ answer, setAnswer ] = useState("");
 	const [ asking, setAsking ] = useState(false);
 	const marks = JSON.parse(localStorage.getItem("stage.marks." + room.id) || "[]")
@@ -730,11 +753,18 @@ function Playback({ room, clip, change, request }) {
 	useEffect(() => {
 		let objectUrl;
 		let cancelled = false;
-		if (format) request("file", { clip: clip.id, format }).then((blob) => {
+		if (!format) return;
+		// Share the player's download with Save, including while it is still in flight.
+		primaryFile.current = request("file", { clip: clip.id, format });
+		primaryFile.current.then((blob) => {
 			if (!cancelled) {
 				objectUrl = URL.createObjectURL(blob); setUrl(objectUrl);
 			}
-		}).catch(() => setError(true));
+		}).catch(() => {
+			if (cancelled) return;
+			primaryFile.current = null;
+			setError(true);
+		});
 		return () => {
 			cancelled = true;
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -753,6 +783,14 @@ function Playback({ room, clip, change, request }) {
 		link.download = room.title + "-" + clip.started + "." + extension;
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+	}
+	async function saveFile(ext) {
+		try {
+			const file = ext === format && primaryFile.current || request("file", { clip: clip.id, format: ext });
+			download(await file, ext);
+		} catch {
+			setError(true);
+		}
 	}
 	function cited(value) {
 		return value.split(/(\[\d+\])/).map((part, i) => <React.Fragment key={i}>{i % 2 ? time(Number(part.slice(1, -1))) : part}</React.Fragment>);
@@ -783,7 +821,7 @@ function Playback({ room, clip, change, request }) {
 		</div>}
 		{(clip.processing === "failed" || error) && <p role="alert">{label("failed")}</p>}
 		{format && url && (format === "mp4" ? <video ref={player} src={url} controls playsInline /> : <audio ref={player} src={url} controls />)}
-		<div className={s.actions}>{clip.files?.map((ext) => <button key={ext} onClick={() => request("file", { clip: clip.id, format: ext }).then((blob) => download(blob, ext)).catch(() => setError(true))}>↓ {ext.toUpperCase()}</button>)}
+		<div className={s.actions}>{clip.files?.map((ext) => <button key={ext} onClick={() => saveFile(ext)}>↓ {ext.toUpperCase()}</button>)}
 			{notes && <button onClick={() => download(new Blob([ notes.summary, "\n\n", ...notes.transcript.map((line) => stamp(line.at) + " " + line.text + "\n") ], { type: "text/markdown" }), "md")}>↓ Markdown</button>}
 		</div>
 		{!!marks.length && <><h2>{label("marks")}</h2><div className={s.actions}>{marks.map(time)}</div></>}
