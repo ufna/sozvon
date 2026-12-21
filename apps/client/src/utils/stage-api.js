@@ -15,6 +15,11 @@ export async function api(id, op, data = {}) {
 		method: "POST", credentials: "include", keepalive: op === "leave", headers: { "Content-Type": "application/json", ...(op === "admin" && { "X-Sozvon-Admin": "1" }), ...(secret && { Authorization: "Bearer " + secret }) },
 		body: JSON.stringify(data),
 	});
-	if (!res.ok) throw new Error(String(res.status));
+	if (!res.ok) {
+		// Chromium can leave the initial 401 pending while the body is unread.
+		// Consume the response without showing provider details to the user.
+		await res.text().catch(() => null);
+		throw new Error(String(res.status));
+	}
 	return op === "file" ? res.blob() : res.json();
 }

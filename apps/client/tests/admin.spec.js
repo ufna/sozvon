@@ -58,6 +58,18 @@ test("admin navigation, ring highlights and locale changes stay inside the dashb
 		}
 	}
 });
+test("the signed-out session check finishes before the admin waits for email", async({ page }) => {
+	await page.route("**/room/stage/admin", (route) => route.fulfill({
+		status: 401, json: { error: "Admin request declined" },
+		headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+	}));
+	const done = page.waitForEvent("requestfinished", (req) => req.method() === "POST" && req.url().endsWith("/room/stage/admin"));
+	await page.goto("/admin");
+	await expect(page.getByRole("textbox", { name: "Email" })).toBeVisible();
+	await done;
+	await expect(page.getByRole("navigation")).toHaveCount(0);
+});
+
 test("an ordinary verified user gets no admin content", async({ page }) => {
 	const ops = [];
 	await page.route("**/room/stage/admin", (route) => {
