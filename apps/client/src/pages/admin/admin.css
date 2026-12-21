@@ -1334,6 +1334,24 @@
 	.tools {
 		gap: 10px;
 	}
+	.tools .refresh {
+		width: 36px;
+		min-height: 36px;
+		padding: 0;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.refresh[aria-busy="true"] .glyph {
+			animation: admin-refresh 0.8s linear infinite;
+		}
+	}
+	@media (max-width: 420px) {
+		.tools {
+			gap: 4px;
+		}
+		.tools .quiet {
+			padding-inline: 5px;
+		}
+	}
 	button,
 	input,
 	select {
@@ -1399,4 +1417,7 @@
 			transition: none;
 		}
 	}
+}
+@keyframes admin-refresh {
+	to { transform: rotate(360deg); }
 }

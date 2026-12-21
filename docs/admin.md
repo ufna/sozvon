@@ -104,8 +104,12 @@ sum(increase(sozvon_ai_answers_total{job="sozvon"}[24h]))
 
 ## Interpretation and limits
 
-- The exporter samples connections every ten seconds. An occupied room has
-  at least two connections at the sample. A drop below two followed by a
+- The exporter samples connections every ten seconds. The overview checks
+  for those samples every ten seconds. Refresh requests a new live sample
+  and bypasses cached history without changing filters. Prometheus history
+  still reflects the latest scrape. Host load includes all services on the host.
+- Live rooms (`sozvon_occupied_rooms`) include a single connection.
+  Calls (`sozvon_rooms`) require at least two. A drop below two followed by a
   return counts as a new call. Short calls can be missed. Participant time
   uses the interval between occupied samples. These are estimates for
   capacity planning. Pro quotas use the existing billing counters.

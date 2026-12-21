@@ -19,7 +19,7 @@ function Formats({ values, hours, now = false }) {
 	const names = formatNames(t);
 	const toggle = (i) => pin(pinned === i ? null : i);
 	return <section className="overviewRing" onMouseLeave={() => highlight(null)}>
-		<h2>{now ? t("Созвоны сейчас", "Calls now") : t("Форматы созвонов", "Call formats")}</h2>
+		<h2>{now ? t("Комнаты сейчас", "Rooms now") : t("Форматы созвонов", "Call formats")}</h2>
 		<div className="donut">
 			<svg viewBox="0 0 120 120" aria-hidden="true">
 				<circle cx="60" cy="60" r="48" stroke="var(--line)" strokeWidth="11" fill="none"/>
@@ -76,10 +76,10 @@ function Usage({ metric, period, live }) {
 
 export function Overview() {
 	const { t, lang, titles, navigate } = useAdmin();
-	const { data, error } = useQuery("now", {}, 15000);
+	const { data, error } = useQuery("now", {}, 10000);
 	const [ period, setPeriod ] = useState(7);
 	const [ metric, setMetric ] = useState("calls");
-	const count = (values) => data?.live ? sum(Object.values(values)) : null;
+	const count = (values) => data?.live && values ? sum(Object.values(values)) : null;
 	const unit = t("дней", "days");
 	return <>
 		<Head title={t("Сейчас в Sozvon", "Sozvon now")} note={data && new Date(data.at).toLocaleTimeString(lang)}>
@@ -87,7 +87,8 @@ export function Overview() {
 		</Head>
 		{(error || data?.live === false) && <p role="alert">{t("Нет данных LiveKit", "LiveKit data unavailable")}</p>}
 		<div className="grid four">
-			<Card name={t("Созвоны", "Calls")} value={count(data?.rooms)} icon="video" note={t("От двух подключений", "Two or more connections")}/>
+			<Card name={t("Комнаты", "Rooms")} value={count(data?.open)} icon="video"
+				note={t("С двумя и более", "With 2+ connections") + " — " + number(count(data?.rooms), lang)}/>
 			<Card name={t("Подключения", "Connections")} value={count(data?.people)} icon="users" tone={1} note={"P2P — " + number(data?.people.p2p, lang)}/>
 			<Card name={t("Идёт запись", "Recording")} icon="record" tone={3} value={data?.takes?.recording} note={t("Активные записи", "Active recordings")}/>
 			<Card name={t("Обработка", "Processing")} value={data?.takes?.pending} icon="recordings" tone={2} note={t("Медиа и ИИ", "Media and AI")}/>
@@ -96,8 +97,8 @@ export function Overview() {
 			<div className="row"><Tabs value={metric} options={[ [ "calls", t("Созвоны", "Calls") ], [ "hours", t("Часы участия", "Participant hours") ] ]} select={setMetric}/>
 				<Tabs value={period} options={[ [ 7, "7 " + unit ], [ 30, "30 " + unit ] ]} select={setPeriod}/></div>
 		</div>
-		<Usage key={metric + period} period={period} metric={metric} live={data?.live && data.rooms}/>
-		<p className="helpText">{t("Оценка по срезам подключений за полные дни UTC. Для P2P учитываем подключения к сигналингу.", "Estimated from connection samples for full UTC days. P2P uses signaling connections.")}</p>
+		<Usage key={metric + period} period={period} metric={metric} live={data?.live && data.open}/>
+		<p className="helpText">{t("В истории учитываются созвоны от двух подключений за полные дни UTC. Для P2P учитываем подключения к сигналингу.", "History counts calls with two or more connections over full UTC days. P2P uses signaling connections.")}</p>
 	</>;
 }
 
@@ -132,7 +133,7 @@ export function Activity() {
 	const options = [ [ "connections", t("Подключения", "Connections") ], [ "latency", "API p95", t(" мс", " ms") ] ];
 	if (session.node) options.push([ "cpu", "CPU", "%" ], [ "ram", t("Память", "RAM"), "%" ], [ "net", t("Отдача", "Upload"), t(" Мбит/с", " Mbps") ], [ "disk", t("Диск", "Disk"), "%" ]);
 	return <>
-		<Head title={titles.activity} note="Prometheus">
+		<Head title={titles.activity} note={[ "connections", "latency" ].includes(metric) ? "Sozvon" : t("Весь сервер", "Entire server")}>
 			<Tabs value={period} select={setPeriod} options={[ [ 3600, t("Час", "Hour") ], [ 86400, t("Сутки", "Day") ], [ 604800, t("7 дней", "7 days") ] ]}/>
 		</Head>
 		<section className="trace">

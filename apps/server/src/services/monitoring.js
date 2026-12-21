@@ -13,6 +13,7 @@ export function createMonitoring(options, media) {
 	const registers = [ registry ];
 	const metric = (Type, name, help, labelNames = []) => new Type({ name: "sozvon_" + name, help, labelNames, registers });
 	const active = metric(Gauge, "rooms", "Rooms with at least two connections", [ "format" ]);
+	const occupied = metric(Gauge, "occupied_rooms", "Rooms with at least one connection", [ "format" ]);
 	const connections = metric(Gauge, "connections", "Current connections", [ "format" ]);
 	const starts = metric(Counter, "calls_total", "Observed starts of occupied rooms", [ "format" ]);
 	const seconds = metric(Counter, "participant_seconds_total", "Estimated connection seconds in occupied rooms", [ "format" ]);
@@ -30,30 +31,31 @@ export function createMonitoring(options, media) {
 	}
 	for (const code of [ "2xx", "3xx", "4xx", "5xx" ]) requests.inc({ code }, 0);
 
-	let p2p = new Map(), storage, latest, pending, sampling;
+	let p2p = new Map(), storage, latest, pending, sampling, refreshing;
 	const previous = new Map();
 	const lastAt = new Map();
-	async function collect() {
+	async function collect(fresh) {
 		const now = Date.now();
-		const rooms = counts(), people = counts();
+		const rooms = counts(), people = counts(), open = counts();
 		const takes = storage?.();
 		if (takes) for (const [ state, count ] of Object.entries(takes)) recording.set({ state }, count);
 		// In split deployments only the signaling process observes calls.
 		// Keep the recording metrics local and never count the same SFU twice.
 		if (options.callsPort) {
 			try {
-				const response = await fetch("http://127.0.0.1:" + options.callsPort + "/calls", {
+				const response = await fetch("http://127.0.0.1:" + options.callsPort + (fresh ? "/calls?fresh=1" : "/calls"), {
 					redirect: "error", signal: AbortSignal.timeout(3500),
 				});
 				if (!response.ok) throw new Error();
 				const data = await response.json();
 				if (!data.live || Math.abs(now - data.at) > 30000) throw new Error();
 				for (const key of formats) {
-					if (![ data.rooms[key], data.people[key] ].every(Number.isSafeInteger)) throw new Error();
+					if (![ data.rooms[key], data.people[key], data.open[key] ].every(Number.isSafeInteger)) throw new Error();
+					open[key] = data.open[key];
 					rooms[key] = data.rooms[key];
 					people[key] = data.people[key];
 				}
-				return latest = { at: data.at, live: true, rooms, people, takes };
+				return latest = { at: data.at, live: true, rooms, people, open, takes };
 			} catch {
 				return latest = { at: now, live: false, rooms: counts(), people: counts(), takes };
 			}
@@ -64,6 +66,7 @@ export function createMonitoring(options, media) {
 			const elapsed = Math.min(30, Math.max(0, now - (lastAt.get(format) ?? now)) / 1000);
 			for (const [ id, size ] of members) {
 				people[format] += size;
+				if (size > 0) open[format]++;
 				if (size < 2) continue;
 				rooms[format]++;
 				if (!sampling) continue;
@@ -74,6 +77,7 @@ export function createMonitoring(options, media) {
 			lastAt.set(format, now);
 			previous.set(format, seen);
 			active.set({ format }, rooms[format]);
+			occupied.set({ format }, open[format]);
 			connections.set({ format }, people[format]);
 		}
 		sample("p2p", Array.from(p2p, ([ id, peers ]) => [ id, peers.size ]));
@@ -92,19 +96,28 @@ export function createMonitoring(options, media) {
 				previous.delete(format);
 				lastAt.delete(format);
 				active.remove(format);
+				occupied.remove(format);
 				connections.remove(format);
-				rooms[format] = people[format] = null;
+				rooms[format] = people[format] = open[format] = null;
 			}
 		}
 		available.set(Number(live));
-		return latest = { at: now, live, rooms, people, takes };
+		return latest = { at: now, live, rooms, people, open, takes };
 	}
-	function sampleNow() {
-		return pending ??= collect().finally(() => {
+	function sampleNow(fresh = false) {
+		if (pending) {
+			// A scheduled read may still be fetching cached signaling totals.
+			if (fresh && options.callsPort && !refreshing) return pending.then(() => sampleNow(true));
+			return pending;
+		}
+		refreshing = fresh;
+		return pending = collect(fresh).finally(() => {
 			pending = null;
 		});
 	}
-	function snapshot() {
+	function snapshot(fresh = false, dashboard = false) {
+		// Avoid compounding the signaling cache with a second 10s cache.
+		if (fresh || (dashboard && options.callsPort)) return sampleNow(fresh);
 		if (latest && (sampling || Date.now() - latest.at < 9500)) return latest;
 		return sampleNow();
 	}
@@ -112,16 +125,17 @@ export function createMonitoring(options, media) {
 		if (!options.port) return;
 		const expected = Buffer.from("Bearer " + options.scrapeToken);
 		const server = http.createServer(async(req, res) => {
-			const calls = req.url === "/calls" && options.bind === "127.0.0.1" && !options.callsPort;
+			const fresh = req.url === "/calls?fresh=1";
+			const calls = (req.url === "/calls" || fresh) && options.bind === "127.0.0.1" && !options.callsPort;
 			if (req.method !== "GET" || (!calls && req.url !== "/metrics")) return res.writeHead(404).end();
 			const auth = Buffer.from(req.headers.authorization || "");
 			if (options.scrapeToken && (auth.length !== expected.length || !timingSafeEqual(auth, expected))) return res.writeHead(401).end();
 			try {
-				const sample = await snapshot();
+				const sample = await snapshot(fresh);
 				if (calls) {
-					const { at, live, rooms, people } = sample;
+					const { at, live, rooms, people, open } = sample;
 					return res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" })
-						.end(JSON.stringify({ at, live, rooms, people }));
+						.end(JSON.stringify({ at, live, rooms, people, open }));
 				}
 				const body = await registry.metrics();
 				res.writeHead(200, { "Content-Type": registry.contentType, "Cache-Control": "no-store" }).end(body);
@@ -215,12 +229,12 @@ export function createHistory(options) {
 		}
 		return { status: result.data.result.length ? "ok" : "empty", series };
 	}
-	return async(view, metric, period) => {
+	return async(view, metric, period, fresh = false) => {
 		const daily = view === "overview";
 		const metrics = daily ? [ "calls", "hours" ] : Object.keys(load);
 		if (!options.url || !metrics.includes(metric) || !(daily ? [ 7, 30 ] : [ 3600, 86400, 604800 ]).includes(period)) return { status: "unconfigured" };
 		const key = [ daily, metric, period ].join("/");
-		if (cache.get(key)?.until > Date.now()) return cache.get(key).value;
+		if (!fresh && cache.get(key)?.until > Date.now()) return cache.get(key).value;
 		const value = query(view, metric, period).catch(() => ({ status: "unavailable" }));
 		cache.set(key, { value, until: Date.now() + (daily ? 60000 : 15000) });
 		return value;

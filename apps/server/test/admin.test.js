@@ -163,7 +163,8 @@ test("the exporter exposes fixed aggregates only, with no identity labels", asyn
 
 test("separate recording and signaling processes share only live totals and count each call once", async(t) => {
 	const options = { port: "0", bind: "127.0.0.1" };
-	const main = createMonitoring(options, { listRooms: async() => [ { name: "private", numParticipants: 3 } ] });
+	let members = 3;
+	const main = createMonitoring(options, { listRooms: async() => [ { name: "private", numParticipants: members }, { name: "empty", numParticipants: 0 } ] });
 	main.attachP2P(new Map([ [ "hidden", new Set([ 1, 2 ]) ] ]));
 	const server = main.listen();
 	await once(server, "listening");
@@ -176,6 +177,11 @@ test("separate recording and signaling processes share only live totals and coun
 	const current = await stage.snapshot();
 	assert.deepEqual(current.people, { sfu: 3, stage: 0, p2p: 2 });
 	assert.equal(current.takes.ready, 4);
+	members = 1;
+	const fresh = await stage.snapshot(true);
+	assert.deepEqual(fresh.open, { sfu: 1, stage: 0, p2p: 1 });
+	assert.deepEqual(fresh.rooms, { sfu: 0, stage: 0, p2p: 1 });
+	assert.equal(fresh.people.sfu, 1);
 	const metrics = await (await fetch("http://127.0.0.1:" + secondary.address().port + "/metrics")).text();
 	assert.match(metrics, /sozvon_recordings\{state="ready"\} 4/);
 	assert.doesNotMatch(metrics, /^sozvon_(calls|connections|rooms|participant|sfu)/m);
@@ -203,6 +209,8 @@ test("history issues bounded cached requests and returns no labels or upstream r
 	assert.ok(!JSON.stringify(result).includes("private"));
 	await history("overview", "calls", 7);
 	assert.equal(requests, 1);
+	await history("overview", "calls", 7, true);
+	assert.equal(requests, 2);
 });
 
 test("extending the plan during a failed answer refunds the reserved question", async(t) => {

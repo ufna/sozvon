@@ -13,7 +13,7 @@ async function preview(page) {
 		const row = { email, plan: "trial", end: Date.UTC(2040, 0, 1), minutes: 30, minutesLeft: 20, questions: 5, questionsLeft: 3 };
 		const data = {
 			session: { email: "owner@example.test", node: false },
-			now: { at: Date.now(), people: formats, rooms: formats, live: true },
+			now: { at: Date.now(), people: formats, open: formats, rooms: formats, live: true },
 			overview: { status: "ok", series },
 			users: { total: 1, rows: [ row ], counts: [ { plan: "trial", total: 1, active: 1 } ], pageSize: 20 },
 			profile: { ...row, sessions: 1, clips: 2 },
@@ -58,6 +58,28 @@ test("admin navigation, ring highlights and locale changes stay inside the dashb
 		}
 	}
 });
+test("refresh updates a solo room immediately without clearing the selected period", async({ page }) => {
+	await preview(page);
+	await page.getByRole("button", { name: "30 days" }).click();
+	await expect(page.locator(".donut strong")).toHaveText("900");
+	const ops = [];
+	await page.route("**/room/stage/admin", (route) => {
+		const { op, fresh, period } = route.request().postDataJSON();
+		if (!fresh) return route.fallback();
+		ops.push([ op, period ]);
+		if (op !== "now") return route.fallback();
+		const one = { sfu: 1, stage: 0, p2p: 0 };
+		return route.fulfill({ json: { at: Date.now(), people: one, open: one, rooms: { ...one, sfu: 0 }, live: true },
+			headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" } });
+	});
+	await page.getByRole("button", { name: "Refresh" }).click();
+	await expect(page.getByText("Data refreshed")).toBeVisible();
+	await expect(page.locator(".kpi .big").first()).toHaveText("1");
+	await expect(page.getByText("With 2+ connections — 0")).toBeVisible();
+	expect(ops).toContainEqual([ "overview", 30 ]);
+	await expect(page.locator(".donut strong")).toHaveText("900");
+});
+
 test("the signed-out session check finishes before the admin waits for email", async({ page }) => {
 	await page.route("**/room/stage/admin", (route) => route.fulfill({
 		status: 401, json: { error: "Admin request declined" },

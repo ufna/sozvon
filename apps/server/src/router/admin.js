@@ -72,7 +72,7 @@ export function mountAdmin(router, { config, db, accounts, recordings, monitor, 
 		const order = body.reverse === true ? " DESC" : " ASC";
 		const rows = db.prepare("SELECT " + fields + where + " ORDER BY account" + order + " LIMIT ? OFFSET ?")
 			.all(...args, pageSize, pageSize * page);
-		if (!aggregate || now - aggregate.at > 15000) aggregate = { at: now, counts: db.prepare(`SELECT plan,count(*) AS total,sum(blocked=0 AND expires>?) AS active
+		if (body.fresh === true || !aggregate || now - aggregate.at > 15000) aggregate = { at: now, counts: db.prepare(`SELECT plan,count(*) AS total,sum(blocked=0 AND expires>?) AS active
 			FROM subscriptions WHERE demo=? AND ${scoped} GROUP BY plan`).all(now, demo) };
 		return { rows: rows.map(view), pageSize, total, counts: aggregate.counts };
 	}
@@ -173,8 +173,9 @@ export function mountAdmin(router, { config, db, accounts, recordings, monitor, 
 			check(config.admins.includes(email), 403);
 			const { op, metric, period } = req.body;
 			if (op === "session") return res.json({ email, node: !!config.monitoring.node });
-			if (op === "now") return res.json(await monitor.snapshot());
-			if ([ "overview", "activity" ].includes(op)) return res.json(await history(op, metric, period));
+			const fresh = req.body.fresh === true;
+			if (op === "now") return res.json(await monitor.snapshot(fresh, true));
+			if ([ "overview", "activity" ].includes(op)) return res.json(await history(op, metric, period, fresh));
 			if (op === "users") return res.json(list(req.body));
 			if (op === "sweep") await recordings.purgeExpired();
 			if ([ "storage", "sweep" ].includes(op)) return res.json(recordings.counts());

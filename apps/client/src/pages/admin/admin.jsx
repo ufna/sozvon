@@ -64,6 +64,18 @@ export default function Admin() {
 	const [ message, setMessage ] = useState("");
 	const scroller = useRef();
 	const generation = useRef(0);
+	const refreshers = useRef(new Set());
+	const [ refreshing, setRefreshing ] = useState(false);
+	async function refreshData() {
+		if (refreshing) return;
+		setRefreshing(true);
+		try {
+			const results = await Promise.all(Array.from(refreshers.current, (load) => load()));
+			setNotice(results.every(Boolean) ? t("Данные обновлены", "Data refreshed") : t("Не все данные доступны", "Some data is unavailable"));
+		} finally {
+			setRefreshing(false);
+		}
+	}
 	const t = (ru, en) => lang === "ru" ? ru : en;
 	const titles = { overview: t("Обзор", "Overview"), activity: t("Нагрузка", "Load"), storage: t("Хранение", "Storage"), users: t("Пользователи", "Users") };
 	const icons = { overview: "overview", activity: "activity", storage: "storage", users: "users" };
@@ -136,7 +148,7 @@ export default function Admin() {
 		scroller.current.scrollTop = 0;
 	}
 	const signed = !!session?.email;
-	return <AdminContext.Provider value={{ t, lang, session, onError, notify: setNotice, titles, navigate }}>
+	return <AdminContext.Provider value={{ t, lang, session, onError, notify: setNotice, titles, navigate, refreshers }}>
 		<div className="admin-shell" ref={scroller}>
 			<header><div className="wrap top">
 				<Brand home="/admin" onHome={(e) => {
@@ -145,12 +157,17 @@ export default function Admin() {
 					}
 				}}/>
 				{signed && <nav aria-label={t("Разделы", "Sections")}>{Object.keys(pages).map((key) => <button key={key} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon name={icons[key]} size={18}/>{titles[key]}</button>)}</nav>}
-				<div className="row tools"><button className="quiet" onClick={() => {
-					const next = lang === "ru" ? "en" : "ru";
-					localStorage.setItem("admin.lang", next);
-					language(next);
-				}}>{lang === "ru" ? "EN" : "RU"}</button>
-				{(signed || session === "403") && <button className="quiet" onClick={logout} title={session?.email}>{t("Выйти", "Sign out")}</button>}</div>
+				<div className="row tools">
+					{signed && <button className="refresh" type="button" disabled={refreshing} aria-busy={refreshing}
+						aria-label={t("Обновить", "Refresh")} title={t("Обновить", "Refresh")} onClick={refreshData}>
+						<Icon name="rotate" size={16}/>
+					</button>}
+					<button className="quiet" onClick={() => {
+						const next = lang === "ru" ? "en" : "ru";
+						localStorage.setItem("admin.lang", next);
+						language(next);
+					}}>{lang === "ru" ? "EN" : "RU"}</button>
+					{(signed || session === "403") && <button className="quiet" onClick={logout} title={session?.email}>{t("Выйти", "Sign out")}</button>}</div>
 			</div></header>
 			<main className="wrap">
 				{!session ? <Empty/> : signed ? <Body key={session.email}/> : session === "401" ? <SignIn check={check}/> :
