@@ -8,7 +8,7 @@ import { BRAND_NAMES, getIdentity, getLogo, logoPath } from "@/utils/brand.js";
 // Bundled vector lettering keeps the logo stable while interface fonts load.
 const WORDMARKS = { sozvon: sozvonWordmark };
 
-export default function Brand({ compact = false, duet = false }) {
+export default function Brand({ compact = false, duet = false, home, onHome }) {
 	const [ choice, setChoice ] = useState(() => ({ logo: getLogo(), identity: getIdentity() }));
 	useEffect(() => {
 		function update() {
@@ -23,7 +23,7 @@ export default function Brand({ compact = false, duet = false }) {
 	}, [ choice.logo ]);
 	const homeParams = new URLSearchParams(location.search);
 	homeParams.delete("view");
-	return <a className={duet ? "brand duet-logo" : "brand"} href={location.pathname === "/design" ? `/design?${homeParams}` : "/"} aria-label={BRAND_NAMES[choice.identity]}>
+	return <a className={duet ? "brand duet-logo" : "brand"} href={home || (location.pathname === "/design" ? `/design?${homeParams}` : "/")} onClick={onHome} aria-label={BRAND_NAMES[choice.identity]}>
 		{duet && <>
 			<span className="duet-perch"><Bird perched /></span>
 			<Wave />

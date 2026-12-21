@@ -73,6 +73,9 @@ The launcher uses the current development LiveKit build or a compatible local im
 
 ### Eight-hour download window
 
+See [admin and monitoring](admin.md) for administrator permissions, storage
+volume checks and aggregate metrics.
+
 All plans give the organizer eight hours from the end of each take to download its files and AI notes. The timer runs independently of the meeting, processing time, publication and plan changes. A transcript-only take has the same deadline. The server denies access at the deadline, including through published links. Earlier manual deletion is available to the organizer. Meeting invitations, audience Q&A and usage counters remain independent of recording deletion.
 
 The API checks for expired takes at startup and every 15 seconds. It removes the MP4, M4A and OGG files, then deletes the recording row, its transcript, summary and cached AI answers. Failed file removals are retried. After downtime, the worker skips expired pending jobs. Older recordings without a deadline keep their previous behavior. Downloaded copies, independent backups and provider retention are outside this cleanup.

@@ -22,7 +22,27 @@ export function createConfig(env = process.env) {
 		if (!protocols.includes(url.protocol) || url.username || url.password) throw new Error("Invalid LiveKit URL");
 	}
 	if (!devMode && !publicSocket.startsWith("wss://")) throw new Error("Production LiveKit URL must use wss");
+	const admins = (env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+	const adminOrigin = env.ADMIN_ORIGIN || "";
+	if (adminOrigin && (new URL(adminOrigin).origin !== adminOrigin || !adminOrigin.startsWith("https://"))) throw new Error("Invalid ADMIN_ORIGIN");
+	const monitoring = {
+		callsPort: env.METRICS_CALLS_PORT ? integer("METRICS_CALLS_PORT") : 0,
+		port: env.METRICS_PORT ? integer("METRICS_PORT") : 0,
+		bind: env.METRICS_BIND || "127.0.0.1",
+		scrapeToken: env.METRICS_TOKEN || "",
+		url: env.PROMETHEUS_URL || "",
+		readToken: env.PROMETHEUS_TOKEN || "",
+		job: env.PROMETHEUS_JOB || "sozvon",
+		node: env.PROMETHEUS_NODE_INSTANCE || "",
+		nodeJob: env.PROMETHEUS_NODE_JOB || "node",
+	};
+	if (monitoring.port && (monitoring.scrapeToken || ![ "127.0.0.1", "::1" ].includes(monitoring.bind))) required("METRICS_TOKEN");
+	if (monitoring.url) {
+		const url = new URL(monitoring.url);
+		if (![ "https:", "http:" ].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("Invalid PROMETHEUS_URL");
+	}
 	return {
+		admins, adminOrigin, monitoring,
 		stage: {
 			database: env.STAGE_DB || "",
 			publicTrial: env.STAGE_PUBLIC_TRIAL === "true",

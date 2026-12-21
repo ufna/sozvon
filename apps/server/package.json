@@ -8,6 +8,7 @@
     "format": "eslint --fix src/"
   },
   "dependencies": {
+    "@prometheus-io/client": "^0.16.1",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
@@ -16,7 +17,6 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "livekit-server-sdk": "^2.19.2",
-    "morgan": "^1.12.1",
     "nodemailer": "^10.6.8",
     "ws": "^8.22.0"
   },

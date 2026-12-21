@@ -7,7 +7,7 @@ const visible = `state!='recording' AND (published=1 OR ?) AND ${unexpired}`;
 
 // Recording lifetimes are independent of the stage. Keep the large transcript
 // out of presence updates and let a new take start while an earlier one finishes.
-export function stageRecordings(db, recorder, billing, publicTrial) {
+export function stageRecordings(db, recorder, billing, publicTrial, metrics) {
 	db.exec(`CREATE TABLE IF NOT EXISTS recordings (
 		id TEXT PRIMARY KEY, event TEXT NOT NULL, state TEXT NOT NULL,
 		published INTEGER DEFAULT 0, body TEXT NOT NULL, notes TEXT);
@@ -17,6 +17,7 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 		CREATE TABLE IF NOT EXISTS recording_answers (
 			clip TEXT REFERENCES recordings(id) ON DELETE CASCADE,
 			prompt TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY(clip,prompt));`);
+	recorder.bindStorage?.(db);
 
 	function insert(event, clip, state, published = false, notes = null) {
 		db.prepare("INSERT INTO recordings VALUES(?,?,?,?,?,?)")
@@ -68,9 +69,23 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 	function publish(id, value) {
 		db.prepare("UPDATE recordings SET published=? WHERE id=?").run(Number(value), id);
 	}
+	const stats = db.prepare(`SELECT count(*) FILTER (WHERE state='recording') AS recording,
+		count(*) FILTER (WHERE state='pending') AS pending,
+		count(*) FILTER (WHERE state IN ('ready','failed') AND ${unexpired}) AS finished,
+		count(*) FILTER (WHERE state!='recording' AND ${deadline} <= ?) AS expired,
+		count(*) FILTER (WHERE state IN ('ready','failed') AND ${deadline} IS NULL) AS legacy
+		FROM recordings`);
+	function counts() {
+		const now = Date.now();
+		return stats.get(now, now);
+	}
+	metrics?.attachStorage(() => {
+		const { recording, pending, finished, expired } = counts();
+		return { recording, pending, finished, expired };
+	});
 	async function erase(id) {
 		await recorder.erase(id);
-		db.prepare("DELETE FROM recordings WHERE id=?").run(id);
+		if (db.prepare("DELETE FROM recordings WHERE id=?").run(id).changes) metrics?.deleted.inc();
 	}
 	// Deny access at the deadline even if removing a file needs another pass.
 	// Keep the row until all files are gone. Deletion cascades to private answers.
@@ -104,6 +119,7 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 			const result = db.prepare(`INSERT INTO recording_answers SELECT id,?,? FROM recordings WHERE id=? AND event=? AND ${unexpired}`)
 				.run(fingerprint, answer, clip.id, event, Date.now());
 			if (!result.changes) throw Object.assign(new Error("Recording deleted"), { status: 404 });
+			metrics?.answers.inc();
 			return answer;
 		});
 		pendingAnswers.set(key, task);
@@ -125,6 +141,7 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 			db.prepare("UPDATE recordings SET state='failed' WHERE id=?").run(clip.id);
 		} finally {
 			progress.delete(clip.id);
+			if (used) metrics?.minutes.inc(used);
 			if (clip.ai) billing.settle(clip.id, used);
 		}
 	}
@@ -178,5 +195,5 @@ export function stageRecordings(db, recorder, billing, publicTrial) {
 			}
 		}, 15000).unref();
 	}
-	return { active, status, list, get, publish, erase, ask, start, stop, monitor };
+	return { active, status, list, get, publish, erase, ask, start, stop, monitor, counts, purgeExpired };
 }

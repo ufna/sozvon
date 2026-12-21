@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { rm, stat, statfs } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { opendir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -159,7 +160,49 @@ export function createRecorder(config) {
 	const options = config.stage;
 	const client = new EgressClient(serverUrl, key, secret);
 	const path = (id, format) => resolve(options.directory, id + "." + format);
+	// A detached volume can leave an empty mount directory. A missing file
+	// there must never count as a successful deletion of private material.
+	let db, initializing;
+	function bindStorage(database) {
+		db = database;
+		db.exec("CREATE TABLE IF NOT EXISTS recording_volume (id TEXT PRIMARY KEY)");
+	}
+	async function verifyStorage() {
+		if (!options.directory || !(await stat(options.directory)).isDirectory()) throw new Error("Recording storage unavailable");
+		if (!db) return;
+		const marker = resolve(options.directory, ".sozvon-volume");
+		const known = db.prepare("SELECT id FROM recording_volume").get();
+		if (known) {
+			if (await readFile(marker, "utf8") !== known.id) throw new Error("Recording volume changed");
+			return;
+		}
+		// During an upgrade, verify an existing media file before adopting the directory.
+		// Failed and interrupted recordings can have media without a files list.
+		// Completed transcript-only takes have already discarded their audio.
+		if (db.prepare(`SELECT 1 FROM recordings WHERE state!='ready'
+			OR COALESCE(json_array_length(body, '$.files'), 1)>0 LIMIT 1`).get()) {
+			const recorded = db.prepare("SELECT 1 FROM recordings WHERE id=?");
+			let found = false;
+			for await (const entry of await opendir(options.directory)) {
+				const match = entry.name.match(/^(.+)\.(?:mp4|ogg|m4a)$/);
+				if (match && entry.isFile() && recorded.get(match[1])) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) throw new Error("Cannot verify existing recording volume");
+		}
+		const id = randomUUID();
+		await writeFile(marker, id, { flag: "wx", mode: 0o600 });
+		db.prepare("INSERT INTO recording_volume VALUES(?)").run(id);
+	}
+	function checkStorage() {
+		return initializing ??= verifyStorage().finally(() => {
+			initializing = null;
+		});
+	}
 	async function start(room, name) {
+		await checkStorage();
 		const video = room.video;
 		if (options.publicTrial) {
 			const disk = await statfs(options.directory);
@@ -225,12 +268,13 @@ export function createRecorder(config) {
 		}
 	}
 	async function erase(id) {
-		if (!options.directory) return;
+		await checkStorage();
 		await Promise.all([ "mp4", "ogg", "m4a" ].map((format) => rm(path(id, format), { force: true })));
+		await checkStorage();
 	}
 	async function ask(transcript, question) {
 		const task = "Answer in the language of the question in up to 100 words. If the transcript lacks the answer, say so. Question: ";
 		return meetingText(options, transcript, task + question);
 	}
-	return { start, stop, ended, finish, erase, ask };
+	return { start, stop, ended, finish, erase, ask, bindStorage };
 }

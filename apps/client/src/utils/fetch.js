@@ -6,10 +6,6 @@ const NON_SIMPLIFIED_HEADERS = new Set([
 	"skip_zrok_interstitial".toLowerCase(),
 ]);
 
-function prepareUrl(url) {
-	return url.replace(appConfig.serverUrl, "");
-}
-
 function encodeEnvelope({ headers, body }) {
 	const now = Date.now();
 	return JSON.stringify({
@@ -20,17 +16,9 @@ function encodeEnvelope({ headers, body }) {
 	});
 }
 
-export async function jsonFetch(url, data, { headers = {}, printToLog = true, simplify = false } = {}) {
-	if (appConfig.devMode && printToLog) {
-		console.log("<- Request: " + prepareUrl(url) + "\n", data);
-	}
-
+export async function jsonFetch(url, data, { headers = {}, simplify = false } = {}) {
 	return new Promise((resolve, reject) => {
 		function _resolve(json) {
-			if (appConfig.devMode && printToLog) {
-				console.log("-> Response: " + prepareUrl(url) + "\n", json);
-			}
-
 			resolve({
 				json: json,
 				error: null,
@@ -38,10 +26,6 @@ export async function jsonFetch(url, data, { headers = {}, printToLog = true, si
 		}
 
 		function _reject(e) {
-			if (appConfig.devMode && printToLog) {
-				console.error("-> Exception: " + prepareUrl(url) + "\n", e.message);
-			}
-
 			resolve({
 				json: null,
 				error: e,
@@ -93,11 +77,11 @@ export async function jsonFetch(url, data, { headers = {}, printToLog = true, si
 	});
 }
 
-export async function serverFetch(url, data, { headers = {}, printToLog = true, simplify = false } = {}) {
+export async function serverFetch(url, data, { headers = {}, simplify = false } = {}) {
 	//headers["X-Game-Locale"] = locale();
 	//headers["X-Game-Version"] = appConfig.version;
 
-	const { json, error } = await jsonFetch(appConfig.serverUrl + url, data, { headers, printToLog, simplify });
+	const { json, error } = await jsonFetch(appConfig.serverUrl + url, data, { headers, simplify });
 	if (error) {
 		const message = error.message;
 		return { Code: -1, Status: message, Message: message, Data: {} };

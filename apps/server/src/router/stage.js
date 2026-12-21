@@ -10,6 +10,7 @@ import { stageAccounts } from "../services/stage-accounts.js";
 import { stageDiscussion } from "../services/stage-discussion.js";
 import { plans } from "../services/stage-plans.js";
 import { recordingHours, stageRecordings } from "../services/stage-recordings.js";
+import { mountAdmin } from "./admin.js";
 
 const digest = (key) => createHash("sha256").update(key).digest("hex");
 const initialRole = (room) => room.mode === "call" && room.phase === "live" ? "speaker" : "viewer";
@@ -36,7 +37,7 @@ function text(value, limit) {
 	return value.trim();
 }
 
-export function createStageRouter(config, media, recorder = createRecorder(config), mailer) {
+export function createStageRouter(config, media, recorder = createRecorder(config), mailer, monitor) {
 	const options = config.stage;
 	const db = new DatabaseSync(options.database);
 	db.exec(`PRAGMA journal_mode = WAL;
@@ -78,7 +79,8 @@ export function createStageRouter(config, media, recorder = createRecorder(confi
 		next();
 	});
 	const accounts = stageAccounts(db, router, config, mailer);
-	const recordings = stageRecordings(db, recorder, accounts.billing, options.publicTrial);
+	const recordings = stageRecordings(db, recorder, accounts.billing, options.publicTrial, monitor);
+	if (config.admins.length && !options.localMail) mountAdmin(router, { config, db, accounts, recordings, monitor, serial, pending });
 	recordings.monitor(serial);
 	function identify(id, req) {
 		if (accounts.owns(id, req)) return db.prepare("SELECT * FROM guests WHERE event=? AND role='owner'").get(id);

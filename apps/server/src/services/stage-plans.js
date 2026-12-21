@@ -14,6 +14,8 @@ export function stagePlans(db, demoBilling, publicTrial) {
 	for (const [ name, type ] of Object.entries({
 		plan: "TEXT NOT NULL DEFAULT 'pro'", minutesUsed: "INTEGER NOT NULL DEFAULT 0",
 		questionsUsed: "INTEGER NOT NULL DEFAULT 0", reserved: "TEXT",
+		blocked: "INTEGER NOT NULL DEFAULT 0", extraMinutes: "INTEGER NOT NULL DEFAULT 0", extraQuestions: "INTEGER NOT NULL DEFAULT 0",
+		period: "INTEGER NOT NULL DEFAULT 0",
 	})) {
 		if (!columns.some((c) => c.name === name)) db.exec("ALTER TABLE subscriptions ADD COLUMN " + name + " " + type);
 	}
@@ -22,16 +24,17 @@ export function stagePlans(db, demoBilling, publicTrial) {
 	const byEvent = db.prepare("SELECT subscriptions.* FROM subscriptions JOIN ownership ON account=email WHERE event=? AND demo=?");
 	function status(row) {
 		const plan = find(row?.plan);
-		const active = !!plan && row.expires > Date.now();
+		const active = !!plan && row.expires > Date.now() && !row.blocked;
 		return {
 			active, until: row?.expires || 0, demo: demoBilling, plan: plan?.id, trialAvailable: !row,
-			minutesLeft: active ? Math.max(0, plan.minutes - row.minutesUsed) : 0,
-			questionsLeft: active ? Math.max(0, plan.questions - row.questionsUsed) : 0,
+			minutesLeft: active ? Math.max(0, plan.minutes + row.extraMinutes - row.minutesUsed) : 0,
+			questionsLeft: active ? Math.max(0, plan.questions + row.extraQuestions - row.questionsUsed) : 0,
 			busy: !!row?.reserved,
 		};
 	}
 	const room = (id) => status(byEvent.get(id, demo));
 	function change(account, action, id) {
+		if (byAccount.get(account, demo)?.blocked) return 403;
 		const now = Date.now();
 		if (!demoBilling) {
 			if (!publicTrial || action !== "activate" || id !== "trial") return 403;
@@ -53,7 +56,7 @@ export function stagePlans(db, demoBilling, publicTrial) {
 		if (current.busy || (id === "trial" && !current.trialAvailable) ||
 			(current.active && find(current.plan).price >= next.price)) return 409;
 		db.prepare(`INSERT INTO subscriptions(account,demo,expires,plan) VALUES(?,1,?,?)
-			ON CONFLICT(account,demo) DO UPDATE SET expires=excluded.expires, plan=excluded.plan, minutesUsed=0, questionsUsed=0`)
+			ON CONFLICT(account,demo) DO UPDATE SET expires=excluded.expires, plan=excluded.plan, period=period+1, minutesUsed=0, questionsUsed=0, extraMinutes=0, extraQuestions=0`)
 			.run(account, now + next.days * 86400000, id);
 		return 200;
 	}
@@ -77,10 +80,11 @@ export function stagePlans(db, demoBilling, publicTrial) {
 		try {
 			return await answer();
 		} catch (error) {
-			db.prepare("UPDATE subscriptions SET questionsUsed=questionsUsed-1 WHERE account=? AND demo=? AND expires=?")
-				.run(row.account, demo, row.expires);
+			db.prepare("UPDATE subscriptions SET questionsUsed=questionsUsed-1 WHERE account=? AND demo=? AND period=? AND questionsUsed>0")
+				.run(row.account, demo, row.period);
 			throw error;
 		}
 	}
-	return { room, change, reserve, settle, ask, subscription: (account) => status(byAccount.get(account, demo)) };
+	return { room, change, reserve, settle, ask, blocked: (account) => !!byAccount.get(account, demo)?.blocked,
+		subscription: (account) => status(byAccount.get(account, demo)) };
 }

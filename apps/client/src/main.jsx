@@ -10,6 +10,7 @@ import root from "./data/root-data.js";
 import { BRAND_NAMES, getIdentity } from "./utils/brand.js";
 import { applyDocumentLocale } from "./utils/locale.js";
 import { applyPalette, getPalette } from "./utils/palette.js";
+import { isAdminPage } from "./utils/stage-api.js";
 
 root.settings.load();
 // Changing the document language invalidates prepared fonts in WebKit.
@@ -17,7 +18,7 @@ applyDocumentLocale();
 document.title = `${BRAND_NAMES[getIdentity()]} ${appConfig.version}`;
 applyPalette(getPalette());
 
-if ("serviceWorker" in navigator) {
+if (!isAdminPage && "serviceWorker" in navigator) {
 	navigator.serviceWorker.register("/sw.js?v=" + encodeURIComponent(appConfig.version));
 }
 

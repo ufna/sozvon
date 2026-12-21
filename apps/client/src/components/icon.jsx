@@ -19,6 +19,10 @@ const glyphs = {
 };
 
 const paths = {
+	overview: <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>,
+	stage: <path d="M3 4h18v13H3z M12 17v4M8 21h8M7 13l4-4 3 2 3-4"/>,
+	activity: <path d="M2 12h5l3-9 4.5 18L18 12h4"/>,
+	storage: <path d="M4 5c0-4 16-4 16 0s-16 4-16 0v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>,
 	account: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 7 0 0 1 16 0" /></>,
 	back: <path d="M20 12H4m7-7-7 7 7 7" />,
 	shuffle: <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2.5 0 3.5-2 5-4m4-5c1.5-2 2.5-3 5-3h2m-3-3 3 3-3 3" />,

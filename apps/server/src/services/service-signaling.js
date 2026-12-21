@@ -5,6 +5,7 @@ import { isValidId } from "../router/room.js";
 
 export function attachSignaling(server, config, options = {}) {
 	const rooms = new Map();
+	options.monitor?.attachP2P(rooms);
 	const counts = new Map();
 	const maxConnections = options.maxConnections || 512;
 	const maxConnectionsPerIp = options.maxConnectionsPerIp || 16;

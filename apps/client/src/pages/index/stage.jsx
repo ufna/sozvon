@@ -5,7 +5,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Bird from "@/components/bird.jsx";
 import Brand from "@/components/brand.jsx";
 import Icon from "@/components/icon.jsx";
-import appConfig from "@/config.js";
 import { LiveKitRoomController } from "@/controllers/livekit-room-controller.js";
 import root from "@/data/root-data.js";
 import { UserData } from "@/data/user-data.js";
@@ -13,6 +12,7 @@ import { FEATHERS } from "@/utils/bird-color.js";
 import { copyText } from "@/utils/clipboard.js";
 import { useData } from "@/utils/data-hook.js";
 import { getLocale, t } from "@/utils/locale.js";
+import { api, credential } from "@/utils/stage-api.js";
 import { generateRoboName } from "@/utils/user-generator.js";
 
 import page from "./page.module.css";
@@ -21,24 +21,8 @@ import StageDrawer from "./stage-drawer.jsx";
 
 const reactions = [ "👏", "❤️", "👍", "🔥", "😂", "🎉" ];
 const label = (name) => t("stage." + name);
-const credential = (id) => "stage.key." + id;
 const moderator = (role) => role === "owner" || role === "host";
 const stamp = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-
-const stageUrl = new URL(appConfig.serverUrl + "room/stage/", location.href);
-// Keep the session cookie same-site for either local development address.
-const loopback = [ "127.0.0.1", "localhost" ];
-if (appConfig.devMode && loopback.includes(location.hostname) && loopback.includes(stageUrl.hostname)) stageUrl.hostname = location.hostname;
-
-async function api(id, op, data = {}) {
-	const secret = id && localStorage.getItem(credential(id));
-	const res = await fetch(stageUrl.href + (id ? id + "/" : "") + op, {
-		method: "POST", credentials: "include", keepalive: op === "leave", headers: { "Content-Type": "application/json", ...(secret && { Authorization: "Bearer " + secret }) },
-		body: JSON.stringify(data),
-	});
-	if (!res.ok) throw new Error(String(res.status));
-	return op === "file" ? res.blob() : res.json();
-}
 
 function remember(id, secret, title) {
 	if (secret) localStorage.setItem(credential(id), secret);

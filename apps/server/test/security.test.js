@@ -36,6 +36,26 @@ function join(ws, room, id) {
 	const next = once(ws, "message"); ws.send(JSON.stringify({ type: "join", token: signed(room, id) })); return next.then(([ data ]) => JSON.parse(data));
 }
 
+test("ordinary token requests do not emit access logs with addresses or room URLs", async(t) => {
+	const f = await fixture(t);
+	const room = randomUUID(), identity = randomUUID();
+	const writes = [];
+	for (const stream of [ process.stdout, process.stderr ]) {
+		const write = stream.write.bind(stream);
+		t.mock.method(stream, "write", (chunk, ...args) => {
+			if (typeof chunk === "string") writes.push(chunk);
+			return write(chunk, ...args);
+		});
+	}
+	for (const mode of [ "p2p", "livekit" ]) {
+		const url = f.url + "/room/token/" + mode + "/" + room + "?private=example.test";
+		assert.equal((await post(url, { identity })).status, 200);
+		assert.equal((await post(url, { identity: "invalid" })).status, 400);
+	}
+	for (const value of [ "127.0.0.1", "/room/token/", room, identity, "example.test" ]) {
+		assert.ok(!writes.join("").includes(value), "request metadata in server logs");
+	}
+});
 test("production fails closed without independent secret configuration", () => {
 	assert.throws(() => createConfig({}), /SIGNALING_SECRET/);
 	assert.throws(() => createConfig({ SIGNALING_SECRET: "s".repeat(64), LIVE_SECRET: "short" }), /LIVE_SECRET/);

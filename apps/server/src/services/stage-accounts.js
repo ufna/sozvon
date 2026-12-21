@@ -51,7 +51,8 @@ export function stageAccounts(db, router, config, mailer) {
 		"CREATE TABLE IF NOT EXISTS saved_events (account TEXT, event TEXT, added INTEGER NOT NULL, PRIMARY KEY(account,event));");
 	const token = (req) => sessionHash(req.headers.cookie?.match(/(?:^|;\s*)sozvon_pro=([a-f0-9]{64})(?:;|$)/)?.[1] || "");
 	function account(req) {
-		return db.prepare("SELECT email FROM login_sessions WHERE hash=? AND expires>?").get(token(req), Date.now())?.email;
+		const email = db.prepare("SELECT email FROM login_sessions WHERE hash=? AND expires>?").get(token(req), Date.now())?.email;
+		return email && !billing.blocked(owner(email)) ? email : undefined;
 	}
 	function history(email) {
 		const key = owner(email);
@@ -90,6 +91,7 @@ export function stageAccounts(db, router, config, mailer) {
 	router.post("/account/request", rateLimit({ windowMs: 600000, limit: 12 }), async(req, res, next) => {
 		const email = emailOf(req);
 		if (!enabled) return res.sendStatus(503);
+		if (billing.blocked(owner(email))) return res.json({ sent: true });
 		if (email.length > 254 || !(/^[a-z0-9_+.-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/).test(email)) return res.sendStatus(400);
 		const now = Date.now();
 		db.prepare("DELETE FROM login_codes WHERE expires<=?").run(now);
@@ -112,7 +114,7 @@ export function stageAccounts(db, router, config, mailer) {
 	router.post("/account/verify", rateLimit({ windowMs: 600000, limit: 30 }), (req, res) => {
 		const email = emailOf(req);
 		const row = db.prepare("SELECT * FROM login_codes WHERE email=? AND expires>? AND attempts>0").get(email, Date.now());
-		if (!enabled || !row || row.proof !== proof(email, req.body.code)) {
+		if (!enabled || !row || billing.blocked(owner(email)) || row.proof !== proof(email, req.body.code)) {
 			if (row) db.prepare("UPDATE login_codes SET attempts=attempts-1 WHERE email=?").run(email);
 			return res.sendStatus(403);
 		}
@@ -127,7 +129,7 @@ export function stageAccounts(db, router, config, mailer) {
 		res.clearCookie(cookie, flags).json({});
 	});
 	return {
-		account, enabled, subscription, billing,
+		account, enabled, subscription, billing, owner, emailOf,
 		canHost(id) {
 			return billing.room(id).active;
 		},

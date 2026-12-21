@@ -127,7 +127,11 @@ for (const mode of [ "sfu", "p2p" ]) {
 			await first.getByRole("button", { name: /Join|Присоединиться|Войти/ }).click();
 			await expect(first.getByRole("button", { name: /Join|Присоединиться|Войти/ })).not.toBeVisible();
 			await expect(first.getByRole("button", { name: /edit name|изменить имя/i }).first()).toContainText("Voice Test");
+			const preferences = await first.evaluate(() => JSON.parse(localStorage.getItem("settings")));
+			expect(preferences.displayName).toBe("Voice Test");
+			expect(preferences.avatarColor).toBe("#23cabc");
 			if (browserName === "chromium") {
+				expect(Object.values(preferences.usersVolumes)).toContain(0.95);
 				for (const shortcut of [ "Space", "V" ]) {
 					const button = first.locator(`button[data-shortcut=${shortcut}]`);
 					if (await button.getAttribute("aria-pressed") !== "true") await button.click();

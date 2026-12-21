@@ -117,8 +117,9 @@ For your own domain, set `PUBLIC_URL` and expose the web and RTC ports.
 ## Your server, your deployment
 
 The client, API, SFU and optional bot have separate build contexts. You control
-their configuration, updates and operating environment. Room links grant access
-to a call; there are no user accounts or host approval controls in the current API.
+their configuration, updates and operating environment. Ordinary room links grant
+access without registration. [Browser identity and Pro account data](docs/architecture.md#what-identifies-a-participant)
+are documented alongside the source and tests.
 
 Self-hosting does not imply end-to-end encryption: SFU mode routes media through
 your LiveKit server. Each browser renders the bird avatars locally. P2P uses public
@@ -134,6 +135,7 @@ STUN defaults unless configured otherwise.
 | [Deployment](docs/deployment.md) | Checks, immutable images and automatic main-branch deployment. |
 | [Development](docs/development.md) | Repository layout, commands, browser tests and real media verification. |
 | [Architecture](docs/architecture.md) | Client, API, SFU, P2P signaling and the Telegram integration. |
+| [Admin and monitoring](docs/admin.md) | Optional Pro administration, Prometheus scraping and Grafana queries. |
 | [Contributing](CONTRIBUTING.md) | Bug reports, changes and the checks relevant to a pull request. |
 | [Brand and screenshots](docs/assets/README.md) | Vector source, image provenance and capture instructions. |
 | [Third-party notices](THIRD-PARTY-NOTICES.md) | Dependency licenses, font notices and the remaining asset review. |

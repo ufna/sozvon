@@ -45,7 +45,7 @@ test("startup clears overdue files, AI answers and abandoned work without touchi
 	assert.equal(db.prepare("SELECT reserved FROM subscriptions").get().reserved, null);
 	assert.equal(db.prepare("SELECT COUNT(*) AS n FROM recordings").get().n, 2);
 	assert.equal(db.prepare("SELECT COUNT(*) AS n FROM recording_answers").get().n, 0);
-	assert.deepEqual(readdirSync(directory).sort(), [ "later.mp4", "live.ogg" ]);
+	assert.deepEqual(readdirSync(directory).sort(), [ ".sozvon-volume", "later.mp4", "live.ogg" ]);
 	assert.equal(service.active("event").id, "live");
 	assert.equal(service.list("event", true)[0].id, "later");
 });
@@ -72,4 +72,40 @@ test("an expired clip stays inaccessible during a filesystem failure and is retr
 	await setImmediate();
 	assert.equal(attempts, 2);
 	assert.equal(db.prepare("SELECT COUNT(*) AS n FROM recordings").get().n, 0);
+});
+
+test("losing the storage mount keeps the private row for a later deletion attempt", async(t) => {
+	const { db, insert } = archive(t);
+	const directory = mkdtempSync(join(tmpdir(), "sozvon-volume-"));
+	t.after(() => rmSync(directory, { recursive: true, force: true }));
+	const config = { liveKit: { serverUrl: "http://localhost", key: "test", secret: "test" }, stage: { directory } };
+	insert("first", "ready", 0);
+	insert("second", "ready", 0);
+	writeFileSync(join(directory, "first.mp4"), "data");
+	writeFileSync(join(directory, "second.mp4"), "data");
+	const recordings = stageRecordings(db, createRecorder(config), {}, true);
+	await recordings.erase("first");
+	const marker = join(directory, ".sozvon-volume");
+	rmSync(marker);
+	const restarted = stageRecordings(db, createRecorder(config), {}, true);
+	await assert.rejects(restarted.erase("second"));
+	assert.equal(db.prepare("SELECT count(*) n FROM recordings").get().n, 1);
+	writeFileSync(marker, db.prepare("SELECT id FROM recording_volume").get().id);
+	await restarted.erase("second");
+	assert.equal(db.prepare("SELECT count(*) n FROM recordings").get().n, 0);
+});
+
+test("an unmarked empty mount cannot claim an interrupted legacy recording", async(t) => {
+	const { db, insert } = archive(t);
+	const directory = mkdtempSync(join(tmpdir(), "sozvon-upgrade-"));
+	t.after(() => rmSync(directory, { recursive: true, force: true }));
+	const config = { liveKit: { serverUrl: "http://localhost", key: "test", secret: "test" }, stage: { directory } };
+	insert("interrupted", "failed", 0);
+	const recordings = stageRecordings(db, createRecorder(config), {}, true);
+	await assert.rejects(recordings.erase("interrupted"), /Cannot verify/);
+	assert.equal(db.prepare("SELECT count(*) n FROM recordings").get().n, 1);
+	assert.deepEqual(readdirSync(directory), []);
+	writeFileSync(join(directory, "interrupted.ogg"), "restored");
+	await recordings.erase("interrupted");
+	assert.equal(db.prepare("SELECT count(*) n FROM recordings").get().n, 0);
 });

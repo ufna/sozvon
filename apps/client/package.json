@@ -8,7 +8,7 @@
     "format": "eslint ./src/ --fix",
     "preview": "vite preview",
     "test": "playwright test",
-    "test:smoke": "playwright test tests/smoke.spec.js tests/design.spec.js tests/metadata.spec.js",
+    "test:smoke": "playwright test tests/smoke.spec.js tests/design.spec.js tests/metadata.spec.js tests/admin.spec.js",
     "test:integration": "bash scripts/test-integration.sh"
   },
   "dependencies": {

@@ -18,6 +18,27 @@ UI. Nicknames, device settings, layout preferences and recent-room information
 are stored in the browser. Microphone, camera and display sharing use browser
 permissions; the `/design` route substitutes a local demo controller.
 
+## What identifies a participant
+
+* **Ordinary calls.** The [browser controller](../apps/client/src/controllers/base-room-controller.js)
+  reuses a random UUID from local storage. It goes to the [token API](../apps/server/src/router/room.js)
+  and identifies the participant to the media or signaling service and peers.
+  The same ID can be recognized across rooms. The client keeps
+  [personal preferences](../apps/client/src/data/settings-data.js) including per-peer volume locally.
+  The chosen name and bird color are shared with the call.
+* **API.** The [Express app](../apps/server/src/app.js) has no per-request access log.
+  [P2P signaling](../apps/server/src/services/service-signaling.js) keeps room membership
+  and per-address connection limits in memory. The ordinary room routes have no
+  analytics event store. Check reverse proxy and LiveKit logging separately on each deployment.
+* **Pro.** [Account email](../apps/server/src/services/stage-accounts.js) is used for
+  sign-in, subscriptions and ownership. The [recording expiry policy](sozvon-pro.md#eight-hour-download-window)
+  covers media and AI outputs. Presentation membership and audience questions have
+  separate storage. Ordinary guests do not enter the Pro account database by calling.
+
+The [browser tests](../apps/client/tests/smoke.spec.js) check the ordinary token
+payload and local preferences. The [API tests](../apps/server/test/security.test.js)
+check that ordinary token requests leave addresses and room URLs out of application logs.
+
 ## API and signaling
 
 `POST /room/create` returns a random UUID room ID. Token endpoints validate room

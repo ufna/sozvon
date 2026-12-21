@@ -584,7 +584,7 @@ class RoomShim {
 
 		connection.onicecandidate = (event) => {
 			if (event.candidate) {
-				p2pLog(` Sending ICE candidate to ${identity}: ${event.candidate.candidate.substring(0, 50)}...`);
+				p2pLog("Sending ICE candidate");
 				this._sendSignal(identity, {
 					type: "ice-candidate",
 					candidate: event.candidate,

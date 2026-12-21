@@ -1,0 +1,13 @@
+# Add the job to the existing scrape_configs section. This example assumes
+# Prometheus and the Sozvon API share the same loopback interface.
+scrape_configs:
+  - job_name: sozvon
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ["127.0.0.1:9486"]
+    # For a private remote target, set METRICS_TOKEN on the API and use
+    # a protected channel. Keep the token file outside source control.
+    # authorization:
+    #   type: Bearer
+    #   credentials_file: /run/secrets/sozvon_scrape_token
